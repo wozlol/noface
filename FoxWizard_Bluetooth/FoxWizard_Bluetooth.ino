@@ -82,6 +82,17 @@
 #include "USBCDC.h"
 #endif
 
+// The keyboard build (../FoxWizard_Reface) runs this file on the same ESP32-S3 as the main brain. Its link is in memory, its button
+// is a cell of the keybed matrix, it has no status light, it takes no update over the link and its USB port is a device when new.
+#ifdef FW_REFACE
+#include "reface_bt.h"
+#define FW_BT_BUTTON_LOW() reface_bt_button_low()
+constexpr uint8_t USB_ROLE_NEW = 1;
+#else
+#define FW_BT_BUTTON_LOW() (digitalRead(PIN_BOOT) == LOW)
+constexpr uint8_t USB_ROLE_NEW = 0;
+#endif
+
 static_assert(MODULE_HANDLES >= 1 && MODULE_HANDLES <= BLE_HANDLES, "MODULE_HANDLES is 1 to 8");
 static_assert(BLE_HOSTS_MAX >= 1 && BLE_HOSTS_MAX <= MODULE_HANDLES, "BLE_HOSTS_MAX is 1 to MODULE_HANDLES");
 static_assert(USB_HOSTS_MAX >= 1 && USB_HOSTS_MAX <= MODULE_HANDLES, "USB_HOSTS_MAX is 1 to MODULE_HANDLES");
@@ -182,7 +193,11 @@ enum LedColor : uint8_t { LED_NONE = 0, LED_BLUE, LED_GREEN, LED_PURPLE, LED_RED
 // ============================================================================================
 // Globals
 // ============================================================================================
+#ifdef FW_REFACE
+Peer (&peers)[PEER_COUNT] = refacePsram<Peer[PEER_COUNT]>(); // PSRAM, the keyboard's internal RAM is shared with the main brain
+#else
 Peer peers[PEER_COUNT];
+#endif
 uint8_t usbHandleOf[usbmidi::kMaxDevices]; // the handle each USB MIDI device has, 0 none
 Preferences prefs;
 bool usbHostActive = false;                // the module's USB port is a host port this run
@@ -212,7 +227,11 @@ Print &dbg = nullPrint;
 #endif
 
 // The link to the main brain
+#ifdef FW_REFACE
+RefacePipe &linkSerial = reface_bt_pipe();
+#else
 HardwareSerial &linkSerial = Serial1;
+#endif
 MidiQueue<LinkFrame, 64, 0> toMainRt;
 MidiQueue<LinkFrame, 512, 32> toMainNormal;
 LinkFrame linkTxFrame;
@@ -408,7 +427,9 @@ void writeLed(uint8_t r, uint8_t g, uint8_t b) {
   const uint32_t packed = ((uint32_t)r << 16) | ((uint32_t)g << 8) | b;
   if (packed == lastLedWrite) return;
   lastLedWrite = packed;
+#ifndef FW_REFACE
   neopixelWrite(PIN_STATUS_RGB, r, g, b);
+#endif
 }
 
 void showColor(uint8_t color, uint8_t level) {
@@ -762,14 +783,16 @@ void startUsbRole() {
   USB.begin(); // bench mode: the port is a serial port, no MIDI
   return;
 #else
-  const uint8_t role = FW_USB_HOST ? prefs.getUChar("usbrole", 0) : 1; // 0 host, 1 device
+  const uint8_t role = FW_USB_HOST ? prefs.getUChar("usbrole", USB_ROLE_NEW) : 1; // 0 host, 1 device
 #if FW_USB_HOST
   if (role == 0) {
     usbHostActive = usbmidi::begin(usbRxSink);
     if (!usbHostActive) usbHostRetryMs = millis() + 3000;
   }
 #endif
+#ifndef FW_REFACE
   if (role == 1) startUsbDevice();
+#endif // on the keyboard the main brain's own code is the USB device
 #endif
 }
 
@@ -865,7 +888,7 @@ void serviceButton() {
   static bool down = false;
   static uint32_t downMs = 0, edgeMs = 0, lastShortMs = 0;
   const uint32_t now = millis();
-  const bool pressed = digitalRead(PIN_BOOT) == LOW;
+  const bool pressed = FW_BT_BUTTON_LOW();
   if (pressed && !down && now - edgeMs > 25) {
     down = true;
     downMs = edgeMs = now;
@@ -918,7 +941,7 @@ void serviceButton() {
   static bool down = false;
   static uint32_t downMs = 0, edgeMs = 0, lastShortMs = 0;
   const uint32_t now = millis();
-  const bool pressed = digitalRead(PIN_BOOT) == LOW;
+  const bool pressed = FW_BT_BUTTON_LOW();
   if (pressed && !down && now - edgeMs > 25) {
     down = true;
     downMs = edgeMs = now;
@@ -972,6 +995,10 @@ void updateDrop() {
 void updateBlock(const UpdBlock &b) {
   updateLastMs = millis();
   if (b.cmd == UPD_CMD_BEGIN) {
+#ifdef FW_REFACE
+    updateReply(b.cmd, UPD_ERROR, 0); // the keyboard is flashed over USB by hand, a Bluetooth module image would replace it
+    return;
+#endif
     if (b.len < 19) { updateReply(b.cmd, UPD_BAD_BLOCK, 0); return; }
     const uint32_t size = ((uint32_t)b.data[0] << 16) | ((uint32_t)b.data[1] << 8) | b.data[2];
     char md5[33];
@@ -1068,7 +1095,7 @@ void handleControl(const uint8_t pkt[4]) {
         forgetEverything();
         Preferences saved;
         saved.begin("fwbt", false);
-        saved.putUChar("usbrole", 0);
+        saved.putUChar("usbrole", USB_ROLE_NEW);
         saved.putUChar("radio", 0);
         saved.end();
         restartAtMs = millis() + 400;
@@ -1328,7 +1355,7 @@ void serviceControlOut() {
 // Sleep, see sleepArmed
 // ============================================================================================
 void sleepArm() {
-  sleepUsbRole = FW_USB_HOST ? prefs.getUChar("usbrole", 0) : 1;
+  sleepUsbRole = FW_USB_HOST ? prefs.getUChar("usbrole", USB_ROLE_NEW) : 1;
   usjConf0Saved = REG_READ(USB_SERIAL_JTAG_CONF0_REG);
   // The data lines as plain inputs. pinMode takes the pads from the USB block, the override drops its pull-up on D+. On Host, pull-downs:
   // a device pulls a line up through 1.5 kohm. On Device, no pulls, the computer test drives D- itself.
@@ -1380,7 +1407,7 @@ bool usbPortInUse() {
 void serviceSleep() {
   if (!sleepArmed) return;
   if (usbPortInUse()) { sleepDisarm(); return; }
-  if (digitalRead(PIN_BOOT) == LOW) { stayAwake(); return; }
+  if (FW_BT_BUTTON_LOW()) { stayAwake(); return; }
   const uint32_t now = millis();
   if (timerActive(awakeUntilMs) || timerActive(listenUntilMs)) return;
   if (buttonDown || clearFadeStartMs || radioCueStartMs || restartAtMs || updateOpen || timerActive(flashUntilMs) || ledLevel > 0) return;
@@ -1413,7 +1440,9 @@ void serviceSleep() {
 // ============================================================================================
 void setup() {
   pinMode(PIN_BOOT, INPUT_PULLUP);
+#ifndef FW_REFACE
   neopixelWrite(PIN_STATUS_RGB, 0, 0, 0);
+#endif
   prefs.begin("fwbt", false);
   radioOn = FW_BENCH || prefs.getUChar("radio", 0) == 0;
 
@@ -1450,8 +1479,10 @@ void setup() {
     xTaskCreate(connectTaskFn, "bleconn", 6144, nullptr, 1, &connectTask);
   }
 #if !FW_BENCH
-  if (!radioOn) sleepArm(); // the USB port starts when something is on it
+#ifndef FW_REFACE
+  if (!radioOn) sleepArm(); // the USB port starts when something is on it. The keyboard never sleeps, its keys and sound share the chip
   else
+#endif
 #endif
     startUsbRole(); // after Bluetooth is up, a USB host that fails then costs nothing else
   ledFadeMs = millis();

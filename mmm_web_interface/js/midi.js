@@ -51,6 +51,15 @@ export const CMD = {
   FW_BEGIN: 0x40,
   FW_DATA: 0x41,
   FW_END: 0x42,
+  SOUND_GET: 0x50,
+  SOUND_DATA: 0x51,
+  SOUND_SET: 0x52,
+  SAMPLE_BEGIN: 0x53,
+  SAMPLE_DATA: 0x54,
+  SAMPLE_END: 0x55,
+  SAMPLE_CLEAR: 0x56,
+  SAMPLE_INFO: 0x57,
+  SAMPLE_INFO_DATA: 0x58,
   ACK: 0x7E
 };
 
@@ -371,6 +380,10 @@ export const PRESET_NAME_MAX_LEN = 24; // must match PRESET_NAME_LEN in the firm
 export const PRESET_NAME_COUNT = 17; // names 0-15 belong to the preset slots, name 16 is the bundle's
 const PRESET_NAMES_PER_PAGE = 4; // must match PRESET_NAMES_PER_PAGE in the firmware
 const LEARN_TIMEOUT_MS = 10500; // the device listens for 10 s
+export const SAMPLE_CHUNK_BYTES = 128; // PCM bytes per SAMPLE_DATA, see SOUND_PROTOCOL.md
+export const SAMPLE_NAME_MAX_LEN = 16;
+const SAMPLE_END_TIMEOUT_MS = 10000; // the unit saves the file and reloads the channel
+const SAMPLE_RESEND_LIMIT = 50;      // chunk requests from the unit before giving up on a file
 
 // Fixed-length, zero-padded ASCII — matches the firmware's raw char[ROUTE_NAME_MAX_LEN] field
 // exactly, so there's no separate length byte to keep in sync.
@@ -1015,6 +1028,59 @@ export class DeviceLink extends EventTarget {
 
   async setFeature(type, bytes) {
     return this._sendMutating(CMD.SET_FEATURE, [type, ...pack7(bytes)], checksum7(bytes));
+  }
+
+  // Sound engine (keyboard build only, see FoxWizard_Reface/SOUND_PROTOCOL.md). A unit without one ignores these.
+
+  /** One channel's sound settings, or null when the unit does not answer. */
+  async getSound(ch) {
+    let r;
+    try { r = await this._sendAndWait([CMD.SOUND_GET, ch], CMD.SOUND_DATA, DEFAULT_TIMEOUT_MS); } catch { return null; }
+    if (r.length < 12 || r[0] !== ch) return null;
+    return {
+      source: r[1], patch: read16(r, 2), voices: r[4], level: r[5], effects: r[6],
+      sampleCount: r[7], usedKb: read16(r, 8), freeKb: read16(r, 10)
+    };
+  }
+
+  async setSound(ch, s) {
+    return this._sendMutating(CMD.SOUND_SET, [ch, s.source & 0x7F, ...write16(s.patch), s.voices & 0x7F, s.level & 0x7F, s.effects & 0x7F], undefined, PRESET_SELECT_TIMEOUT_MS, 1);
+  }
+
+  /** One sample slot: { present, note, frames, name }. */
+  async getSampleInfo(ch, index) {
+    const r = await this._sendAndWait([CMD.SAMPLE_INFO, ch, index], CMD.SAMPLE_INFO_DATA, DEFAULT_TIMEOUT_MS);
+    return { present: r[2] === 1, note: r[3], frames: r[4] | (r[5] << 7) | (r[6] << 14), name: decodeName(r.slice(7, 23)) };
+  }
+
+  async clearSamples(ch) {
+    return this._sendMutating(CMD.SAMPLE_CLEAR, [ch], undefined, SAMPLE_END_TIMEOUT_MS, 1);
+  }
+
+  /**
+   * Sends one sample: pcm is mono 16-bit little-endian bytes. Each chunk waits for its ACK. When the unit asks for
+   * another chunk (ACK_ERR_BAD_INDEX), sending goes on from that chunk. progressCb(bytesSent, totalBytes).
+   */
+  async uploadSample(ch, index, note, pcm, name, progressCb) {
+    const frames = pcm.length >> 1;
+    const nameBytes = encodeName(name, SAMPLE_NAME_MAX_LEN).filter((b) => b !== 0);
+    await this._sendMutating(CMD.SAMPLE_BEGIN, [ch, index, note & 0x7F, frames & 0x7F, (frames >> 7) & 0x7F, (frames >> 14) & 0x7F, ...nameBytes], undefined, PRESET_SELECT_TIMEOUT_MS, 1);
+    const chunks = Math.ceil(pcm.length / SAMPLE_CHUNK_BYTES);
+    let resends = 0, timeouts = 0;
+    for (let i = 0; i < chunks;) {
+      const raw = Array.from(pcm.subarray(i * SAMPLE_CHUNK_BYTES, (i + 1) * SAMPLE_CHUNK_BYTES));
+      try {
+        await this._sendMutating(CMD.SAMPLE_DATA, [...write16(i), ...pack7(raw)], undefined, FW_DATA_TIMEOUT_MS, 1);
+        i++;
+        timeouts = 0;
+      } catch (err) {
+        if (err.status === 1 && ++resends <= SAMPLE_RESEND_LIMIT && err.extra <= chunks) i = err.extra; // the chunk the unit wants next
+        else if (err.status === undefined && ++timeouts < FW_DATA_ATTEMPTS) continue; // no answer, the same chunk again
+        else throw err;
+      }
+      if (progressCb) progressCb(Math.min(pcm.length, i * SAMPLE_CHUNK_BYTES), pcm.length);
+    }
+    await this._sendMutating(CMD.SAMPLE_END, [], undefined, SAMPLE_END_TIMEOUT_MS, 1);
   }
 
   async loadAll(progressCb) {

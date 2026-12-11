@@ -6,6 +6,7 @@ import { makeZip, readZip } from './zip.js';
 import { attachDragReorder } from './dragReorder.js';
 import { parseHostReport, hostReportSummary, hostReportText } from './hostReport.js';
 import { setupTester } from './tester.js';
+import { setupSound } from './sound.js';
 
 // ============================================================================================
 // Icons
@@ -157,6 +158,7 @@ const state = {
 };
 
 const device = new DeviceLink();
+const sound = setupSound(device, { toast }); // the Sound row, keyboard build only
 let dirty = false;
 
 // ============================================================================================
@@ -1269,6 +1271,7 @@ device.addEventListener('status', async (e) => {
   await refreshSidecarStatus();
   if (bankHasPending() && !updateInProgress && !offeringBank) await offerOfflinePresets(); // asks before anything made with no unit is replaced
   else await loadFromDevice(true);
+  if (!updateInProgress) sound.onConnect(); // shows the Sound row only when the unit answers, not awaited so nothing else waits on it
   await latestFirmwareReady;
   renderConnectionPill();
   if (!updateInProgress) promptForFirmwareIfNeeded();

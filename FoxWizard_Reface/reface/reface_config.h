@@ -1,0 +1,61 @@
+#pragma once
+
+// Pins and switches of the keyboard build. Pin reasons are in ~/Projects/reface_jr/BUILD_HELP.md, the board is the YD-ESP32-S3
+// N16R8 (16 MB flash, 8 MB octal PSRAM).
+
+#include <stdint.h>
+
+// ---- Keybed matrix, confirmed on hardware with ~/Projects/reface_jr/arduino/reface_jr ----------------------------------------
+// Strobes drive LOW, sense lines pull up. 37 keys on slots 5-41 (slot = bk * 6 + position), slot 5 is C2 (MIDI 36).
+static const int REFACE_BK_PINS[7] = {38, 39, 40, 41, 42, 2, 1};
+static const int REFACE_MK_PINS[12] = {9, 46, 3, 8, 18, 17, 16, 15, 7, 6, 5, 4};
+constexpr int REFACE_KEY_SLOT_OFFSET = 5;
+constexpr int REFACE_LOWEST_NOTE = 36;
+constexpr uint32_t REFACE_STROBE_SETTLE_US = 50; // the bring-up sketch's value
+constexpr float REFACE_VEL_CALIBRATION = 478.0f; // MIDI = this - 100 * log10(microseconds between the two contacts)
+constexpr uint32_t REFACE_VEL_SLOWEST_US = 60000;
+constexpr uint8_t REFACE_KEY_CHANNEL = 0;        // MIDI channel 1
+
+// ---- Panel buttons, each in a free BK0 cell: one leg to board pin 38, the other through a 1N4148 (anode on the sense side) ------
+// The value is the MK index, board pin in the comment. -1 leaves a button out.
+constexpr int REFACE_CELL_PLAY = 2;      // board pin 3. Sends MIDI Start on the keyboard's input
+constexpr int REFACE_CELL_STOP = 3;      // board pin 8. Sends MIDI Stop on the keyboard's input
+constexpr int REFACE_CELL_FW = 0;        // board pin 9. The FoxWizard button, Button Action in Patchling
+constexpr int REFACE_CELL_BLUETOOTH = 4; // board pin 18. The Bluetooth button: tap adds devices, hold switches the radio, 10 s forgets
+
+// ---- Joystick and velocity pot. Off until wired: a floating ADC pin would send a stream of changes ------------------------------
+#ifndef REFACE_JOYSTICK
+#define REFACE_JOYSTICK 0
+#endif
+#ifndef REFACE_VELOCITY_POT
+#define REFACE_VELOCITY_POT 0
+#endif
+constexpr int REFACE_JOY_X_PIN = 12;    // right half CC1 (mod), left half CC11 (127 at center down to 0)
+constexpr int REFACE_JOY_Y_PIN = 13;    // pitch bend, down raises the pitch
+constexpr bool REFACE_JOY_Y_INVERT = false;
+constexpr int REFACE_VEL_POT_PIN = 10;  // all the way down leaves velocity alone, all the way up plays every key at 127
+
+// ---- DIN MIDI OUT (shares GPIO43 with the COM port's TX) -------------------------------------------------------------------
+constexpr int REFACE_DIN_TX_PIN = 43;
+
+// ---- PCM5102A I2S DAC, SCK tied to GND on the module --------------------------------------------------------------------------
+constexpr int REFACE_I2S_BCK_PIN = 45;
+constexpr int REFACE_I2S_LRCK_PIN = 48;
+constexpr int REFACE_I2S_DIN_PIN = 47;
+
+// ---- Sound engine -----------------------------------------------------------------------------------------------------------
+constexpr uint8_t REFACE_SOUND_CHANNELS = 4;
+constexpr uint8_t REFACE_SAMPLES_PER_CHANNEL = 16;
+constexpr uint32_t REFACE_SAMPLE_RATE = 22050;
+constexpr uint32_t REFACE_SAMPLE_MAX_FRAMES = 131072;
+constexpr uint32_t REFACE_SAMPLES_TOTAL_KB = 3072;
+constexpr uint8_t REFACE_SAMPLE_VOICES_MAX = 6;
+constexpr uint8_t REFACE_SYNTH_VOICES_MAX = 8;
+constexpr uint16_t REFACE_SAMPLE_OSC_BASE = 226; // 4 channels x 6 voices, the top of AMY's 250 oscillators
+constexpr uint16_t REFACE_SAMPLE_PRESET_BASE = 3000;
+
+// ---- The USB Host side this build stands in for -----------------------------------------------------------------------------
+// The version is the real USB host module's, set by build_reface.sh from FoxWizard_USB_Host.ino, so Patchling offers no update.
+#ifndef REFACE_HOST_FW_VERSION
+#define REFACE_HOST_FW_VERSION 13
+#endif

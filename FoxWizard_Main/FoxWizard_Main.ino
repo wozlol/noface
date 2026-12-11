@@ -60,11 +60,15 @@
 */
 
 #include <Arduino.h>
+#ifdef FW_REFACE
+#include "src/reface/reface_platform.h" // the keyboard build: the same router on an ESP32-S3, see ../FoxWizard_Reface/README.md
+#else
 #include "board_check.h" // stops the build with the Tools setting to change if one is wrong
 #include <Adafruit_TinyUSB.h>
 #include <EEPROM.h>
 #include <Updater.h>
 #include <LittleFS.h>
+#endif
 #include "foxwizard_link.h"
 #include "src/clock_engine.h"
 #include "src/echo_engine.h"
@@ -76,7 +80,12 @@
 #include "src/usb_coalesce.h"
 #include "src/ble_slots.h"
 #include "src/fw_relay.h"
+#ifndef FW_REFACE
 #include "hardware/watchdog.h"
+// The keyboard build keeps these big tables in PSRAM (reface_platform.h). Here they are plain globals, as they always were.
+template <typename T> using RefaceType = T;
+#define REFACE_PSRAM(type, name) RefaceType<type> name
+#endif
 
 // ============================================================================================
 // Constants
@@ -374,7 +383,7 @@ ActivityLed ledOut = {PIN_LED_OUT, LED_OUT_MAX, LED_OUT_MAX};
 ActivityLed ledUsb = {PIN_LED_USB, LED_USB_MAX, LED_USB_MAX};
 ActivityLed ledIn = {PIN_LED_IN, LED_IN_MAX, LED_IN_MAX};
 
-PendingMsg pending[PORT_COUNT][MAX_PENDING]; // one dedup table per output port
+REFACE_PSRAM(PendingMsg[PORT_COUNT][MAX_PENDING], pending); // one dedup table per output port
 uint8_t pendingCount[PORT_COUNT] = {0};
 
 SysexState dinSysex;
@@ -653,7 +662,7 @@ struct EchoSettings {
 };
 #pragma pack(pop)
 EchoSettings echoSettings;
-fw::EchoEngine echoEngine;
+REFACE_PSRAM(fw::EchoEngine, echoEngine);
 uint16_t echoRouteIdx = 0xFFFF; // the route with Echo on, 0xFFFF none
 int8_t echoLatched = -1;        // the division square latched, -1 the default
 bool echoCcHeld[ARP_SQUARES + 1]; // a CC trigger held at 64 and up, so a stream of values acts once
@@ -756,7 +765,9 @@ uint8_t rrOrderPool[fw::kRrOrderPoolBytes]; // 1.108: Round Robin Priority chann
 // The linker script reserves 2 KB for the main stack (__StackBottom to __StackTop), but with only core 0 running, as here, arduino-pico
 // gives core 0 the whole 8 KB scratch block, down to __StackLimit (its docs: "in single core mode, core 0 has the full 8KB of stack space").
 // The readout follows the real floor. A sketch that adds setup1/loop1 splits that 8 KB in two, redo the stack numbers then.
+#ifndef FW_REFACE
 extern "C" char __StackBottom, __StackTop, __StackLimit;
+#endif
 uint32_t heapLowestFree = 0xFFFFFFFF;
 
 // 1.110: where the main loop was when the watchdog restarted the unit. Each stage writes its number to a register that survives a
@@ -766,7 +777,7 @@ uint16_t lastRestartCrumb = 0; // 0: power on or a restart the unit asked for, e
 uint32_t lastFaultPc = 0;      // 1.112: the address a hard fault stopped at, 0 if the last restart was not one
 bool lastFaultSeen = false;
 
-fw::RollingHistory stutterHistory;
+REFACE_PSRAM(fw::RollingHistory, stutterHistory);
 fw::HistoryRepeater stutterRepeater;
 uint16_t stutterRouteIdx = 0xFFFF;
 // Squares held, last pressed on top. ARP_SQUARES = the default square. ARP_SQUARES+1 and up = the
@@ -950,7 +961,7 @@ struct NoteHoldStack {
   uint8_t pressures[NOTE_STACK_DEPTH];
   uint8_t count = 0;
 };
-NoteHoldStack noteStacks[4][16]; // [TRS/DIN, USB Device, USB Host, TRS 2][channel]
+REFACE_PSRAM(NoteHoldStack[4][16], noteStacks); // [TRS/DIN, USB Device, USB Host, TRS 2][channel]
 
 // Mono Retrig / Round Robin — per-route note tracking.
 // One shared small table per route serves both features, keyed by the input note number:
@@ -3147,7 +3158,7 @@ bool beforeRouteTap(uint16_t i, bool on, uint8_t note, uint8_t velocity) {
 // ============================================================================================
 constexpr uint32_t LOOP_DOUBLE_TAP_MS = 1000; // ARPnMIDI's window
 constexpr uint32_t LOOP_HOLD_MS = 500;
-fw::Looper looper;
+REFACE_PSRAM(fw::Looper, looper);
 fw::LoopLockDriver loopLockDriver;
 // 1.77: while a loop is recording, armed or playing the arps keep one beat grid. A new phrase doesn't
 // plant a new one, which is what put a loop and an arp out of step after any gap between notes (ARPnMIDI's
@@ -4161,7 +4172,11 @@ void loadLoop() {
 // At power on: the flash area, then the saved loop. A firmware update's staged file is already
 // installed by the time this runs, so it's removed to give the loop room.
 void looperStorageBegin() {
+#ifdef FW_REFACE
+  loopFsReady = refaceFsBegin();
+#else
   loopFsReady = LittleFS.begin();
+#endif
   if (!loopFsReady) return;
   if (LittleFS.exists("firmware.bin")) LittleFS.remove("firmware.bin");
   loadLoop();
@@ -4172,9 +4187,13 @@ void looperStorageBegin() {
 // Before a firmware update stages itself: if the flash area can't fit both, the saved loop goes.
 void looperStorageMakeRoom(uint32_t firmwareBytes) {
   if (!loopFsReady) return;
+#ifdef FW_REFACE
+  return; // the keyboard takes no firmware over MIDI, and its flash area has room for the loop and the samples
+#else
   FSInfo info;
   if (!LittleFS.info(info)) return;
   if (info.totalBytes - info.usedBytes >= firmwareBytes + 16384) return;
+#endif
   pauseHostForFlash();
   LittleFS.remove(LOOP_FILE);
   resumeHostAfterFlash();
@@ -6460,7 +6479,7 @@ void serviceFwRelay() {
   using namespace fw::relay;
   if (!fwRelay.busy) return;
   const Result r = fwRelay.target == TARGET_HOST ? fwRelay.pump(millis(), linkRtQueue) : fwRelay.pump(millis(), s3RtQueue);
-  if (r.outcome != PENDING) fwRelayFinish(r);
+  if (r.outcome != fw::relay::PENDING) fwRelayFinish(r);
 }
 
 // A reply frame from a module's link.
@@ -7007,6 +7026,9 @@ void handleSysexCommand(uint8_t sourcePort, const uint8_t *cmdBuf, uint8_t cmdLe
       resetButtonRuntimeState();
       applyClockConfig();
       saveToFlash();
+#ifdef FW_REFACE
+      refaceFactoryReset(); // the four sounds and their samples go back to how they came
+#endif
       sendAck(sourcePort, cmd, ACK_OK, 0, 0);
       allLedConfirmationFlashes();
       break;
@@ -7016,6 +7038,10 @@ void handleSysexCommand(uint8_t sourcePort, const uint8_t *cmdBuf, uint8_t cmdLe
     // file, so a failed or abandoned transfer leaves the running firmware untouched.
     case CMD_FW_BEGIN: {
       if (payloadLen < 35) { sendAck(sourcePort, cmd, ACK_ERR_BAD_DATA, 0, 0); break; }
+#ifdef FW_REFACE
+      sendAck(sourcePort, cmd, ACK_ERR_UPDATE, 0, 0); // the keyboard is flashed over USB by hand, never with a FoxWizard image
+      break;
+#endif
       if (payloadLen >= 36 && payload[35] != fw::relay::TARGET_MAIN) { fwRelayBegin(sourcePort, payload, payloadLen); break; }
       fwTarget = fw::relay::TARGET_MAIN;
       fwRelay.giveUp();
@@ -7074,6 +7100,9 @@ void handleSysexCommand(uint8_t sourcePort, const uint8_t *cmdBuf, uint8_t cmdLe
     }
 
     default:
+#ifdef FW_REFACE
+      refaceSysex(sourcePort, cmd, payload, payloadLen); // the sound engine's commands, see ../FoxWizard_Reface/SOUND_PROTOCOL.md
+#endif
       break; // unknown command, ignore
   }
 }
@@ -7314,6 +7343,7 @@ void serviceStuckNoteGuard() {
 // few input messages, instead of waiting for a long run of input to finish (1.84).
 // A hard fault saves the address it stopped at and restarts the unit at once, instead of sitting there until the watchdog fires. The
 // watchdog's scratch registers survive the restart: 2 holds the stage with a marker in its top half, 3 the address.
+#ifndef FW_REFACE
 extern "C" __attribute__((naked)) void isr_hardfault(void) {
   __asm volatile(
     ".syntax unified\n"
@@ -7337,6 +7367,12 @@ extern "C" __attribute__((naked)) void isr_hardfault(void) {
   );
 }
 
+#endif
+
+#ifdef FW_REFACE
+void paintStack() {}
+uint16_t stackUsedBytes() { return refaceLoopStackUsed(); }
+#else
 void paintStack() {
   const uint8_t *sp = (const uint8_t *)__builtin_frame_address(0);
   for (uint8_t *p = (uint8_t *)&__StackLimit; p + 128 < sp; ++p) *p = 0xA5; // below the live stack, with room to spare
@@ -7347,6 +7383,7 @@ uint16_t stackUsedBytes() {
   while (p < (const uint8_t *)&__StackTop && *p == 0xA5) ++p;
   return (uint16_t)((const uint8_t *)&__StackTop - p);
 }
+#endif
 
 #ifdef FW_DIAG
 // Test builds only. Recurses with a frame of about 70 bytes a call, so the stack goes as deep as asked and the readout shows it.
@@ -8238,7 +8275,11 @@ void onButtonRelease() {
 
 void serviceButton() {
   const uint32_t now = millis();
+#ifdef FW_REFACE
+  const bool reading = refaceFwButtonLevel(); // a free cell of the keybed matrix, see ../FoxWizard_Reface/README.md
+#else
   const bool reading = digitalRead(PIN_BUTTON);
+#endif
 
   if (reading != lastButtonReading) {
     lastButtonChangeMs = now;
@@ -8273,10 +8314,14 @@ void setup() {
   }
   watchdog_hw->scratch[2] = 0;
   watchdog_hw->scratch[3] = 0;
+#ifdef FW_REFACE
+  refaceBegin(); // keybed, sound and the Bluetooth side. The keyboard has no lights and its button is in the keybed matrix
+#else
   pinMode(PIN_LED_OUT, OUTPUT);
   pinMode(PIN_LED_USB, OUTPUT);
   pinMode(PIN_LED_IN, OUTPUT);
   pinMode(PIN_BUTTON, INPUT_PULLUP);
+#endif
   setAllLedLevels(0, 0, 0);
 
   // A button held while plugging in no longer resets the unit (2.1), an accidental press could. Patchling's Factory Reset button does it.

@@ -1,0 +1,224 @@
+// The keybed: the matrix scan and velocity of ~/Projects/reface_jr/arduino/reface_jr (confirmed on hardware), as a task. Its notes
+// are MIDI bytes on channel 1 that the main brain reads as its TRS/DIN input, so Patchling routes the keys as "TRS/DIN In".
+
+#include <Arduino.h>
+#include <math.h>
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+
+#include "reface.h"
+#include "reface_config.h"
+#include "reface_pipe.h"
+
+namespace {
+
+RefaceRing<1024> keyBytes; // keybed task writes, the main loop reads
+
+enum KeyState : uint8_t { KEY_IDLE, KEY_ARMED, KEY_ON };
+KeyState keyState[7][6];
+uint32_t armedAt[7][6];
+bool restingMap[7][12];
+volatile bool cellDown[12]; // BK0 panel cells, by MK index
+volatile bool cellResting[12];
+
+void strobeIdle() {
+  for (int bk = 0; bk < 7; bk++) digitalWrite(REFACE_BK_PINS[bk], HIGH);
+}
+
+void selectStrobe(int bk) {
+  strobeIdle();
+  digitalWrite(REFACE_BK_PINS[bk], LOW);
+  delayMicroseconds(REFACE_STROBE_SETTLE_US);
+}
+
+bool readContact(int mk) { return digitalRead(REFACE_MK_PINS[mk]) == LOW; }
+
+int noteNumber(int bk, int position) {
+  const int slot = bk * 6 + position;
+  if (slot < REFACE_KEY_SLOT_OFFSET) return -1;
+  return REFACE_LOWEST_NOTE + slot - REFACE_KEY_SLOT_OFFSET;
+}
+
+// A whole message goes in or none of it, so the main brain never reads half a note.
+void sendBytes(const uint8_t *b, uint8_t n) {
+  if (keyBytes.space() < n) return;
+  for (uint8_t i = 0; i < n; ++i) keyBytes.push(b[i]);
+}
+
+#if REFACE_VELOCITY_POT
+uint16_t velPotRaw = 0;
+#endif
+
+int velocityFor(uint32_t dt) {
+  if (dt < 1) dt = 1;
+  int v = (int)lroundf(REFACE_VEL_CALIBRATION - 100.0f * log10f((float)dt));
+  if (v > 127) v = 127;
+  if (v < 1) v = 1;
+#if REFACE_VELOCITY_POT
+  v = v + (int)((127 - v) * (uint32_t)velPotRaw / 4095);
+#endif
+  return v;
+}
+
+void noteOn(int bk, int position, int velocity) {
+  const int note = noteNumber(bk, position);
+  if (note < 0) return;
+  const uint8_t m[3] = {(uint8_t)(0x90 | REFACE_KEY_CHANNEL), (uint8_t)note, (uint8_t)velocity};
+  sendBytes(m, 3);
+}
+
+void noteOff(int bk, int position) {
+  const int note = noteNumber(bk, position);
+  if (note < 0) return;
+  const uint8_t m[3] = {(uint8_t)(0x80 | REFACE_KEY_CHANNEL), (uint8_t)note, 0};
+  sendBytes(m, 3);
+}
+
+void onCellEdge(int mk, bool down) {
+  if (!down) return;
+  if (mk == REFACE_CELL_PLAY) { const uint8_t m = 0xFA; sendBytes(&m, 1); }
+  if (mk == REFACE_CELL_STOP) { const uint8_t m = 0xFC; sendBytes(&m, 1); }
+}
+
+bool isCell(int mk) {
+  return mk == REFACE_CELL_PLAY || mk == REFACE_CELL_STOP || mk == REFACE_CELL_FW || mk == REFACE_CELL_BLUETOOTH;
+}
+
+#if REFACE_JOYSTICK
+// Center is read at start. A change is sent only when it moves past a small step, so a resting stick sends nothing.
+int joyCenterX = 2048, joyCenterY = 2048;
+int lastModCc = -1, lastExprCc = -1, lastBend = -1;
+
+void serviceJoystick() {
+  const int x = analogRead(REFACE_JOY_X_PIN);
+  const int y = analogRead(REFACE_JOY_Y_PIN);
+  const int dead = 80;
+  int mod = 0, expr = 127;
+  if (x > joyCenterX + dead) mod = (x - joyCenterX - dead) * 127 / max(1, 4095 - joyCenterX - dead);
+  if (x < joyCenterX - dead) expr = 127 - (joyCenterX - dead - x) * 127 / max(1, joyCenterX - dead);
+  mod = constrain(mod, 0, 127);
+  expr = constrain(expr, 0, 127);
+  int dy = y - joyCenterY;
+  if (abs(dy) < dead) dy = 0;
+  else dy += dy > 0 ? -dead : dead;
+  if (!REFACE_JOY_Y_INVERT) dy = -dy; // down raises the pitch
+  const int span = max(1, (dy > 0 ? 4095 - joyCenterY : joyCenterY) - dead);
+  int bend = 8192 + dy * 8191 / span;
+  bend = constrain(bend, 0, 16383);
+  if (mod != lastModCc) {
+    lastModCc = mod;
+    const uint8_t m[3] = {(uint8_t)(0xB0 | REFACE_KEY_CHANNEL), 1, (uint8_t)mod};
+    sendBytes(m, 3);
+  }
+  if (expr != lastExprCc) {
+    lastExprCc = expr;
+    const uint8_t m[3] = {(uint8_t)(0xB0 | REFACE_KEY_CHANNEL), 11, (uint8_t)expr};
+    sendBytes(m, 3);
+  }
+  if (lastBend < 0 || abs(bend - lastBend) >= 32 || (bend == 8192 && lastBend != 8192)) {
+    lastBend = bend;
+    const uint8_t m[3] = {(uint8_t)(0xE0 | REFACE_KEY_CHANNEL), (uint8_t)(bend & 0x7F), (uint8_t)(bend >> 7)};
+    sendBytes(m, 3);
+  }
+}
+#endif
+
+void scanOnce() {
+  for (int bk = 0; bk < 7; bk++) {
+    selectStrobe(bk);
+    if (bk == 0) {
+      for (int mk = 0; mk < 12; mk++) {
+        if (!isCell(mk)) continue;
+        const bool down = readContact(mk) != cellResting[mk];
+        if (down != cellDown[mk]) {
+          cellDown[mk] = down;
+          onCellEdge(mk, down);
+        }
+      }
+    }
+    const uint32_t now = micros();
+    for (int position = 0; position < 6; position++) {
+      if (bk * 6 + position < REFACE_KEY_SLOT_OFFSET) continue;
+      const int mkA = position * 2, mkB = position * 2 + 1;
+      const bool activeA = readContact(mkA) != restingMap[bk][mkA];
+      const bool activeB = readContact(mkB) != restingMap[bk][mkB];
+      const int activeCount = (activeA ? 1 : 0) + (activeB ? 1 : 0);
+      switch (keyState[bk][position]) {
+        case KEY_IDLE:
+          if (activeCount == 2) {
+            noteOn(bk, position, velocityFor(1)); // both contacts in one pass: as hard as can be measured
+            keyState[bk][position] = KEY_ON;
+          } else if (activeCount == 1) {
+            armedAt[bk][position] = now;
+            keyState[bk][position] = KEY_ARMED;
+          }
+          break;
+        case KEY_ARMED:
+          if (activeCount == 2) {
+            noteOn(bk, position, velocityFor(now - armedAt[bk][position]));
+            keyState[bk][position] = KEY_ON;
+          } else if (activeCount == 0) {
+            keyState[bk][position] = KEY_IDLE;
+          } else if (now - armedAt[bk][position] > REFACE_VEL_SLOWEST_US) {
+            noteOn(bk, position, velocityFor(REFACE_VEL_SLOWEST_US));
+            keyState[bk][position] = KEY_ON;
+          }
+          break;
+        case KEY_ON:
+          if (activeCount == 0) {
+            noteOff(bk, position);
+            keyState[bk][position] = KEY_IDLE;
+          }
+          break;
+      }
+    }
+  }
+  strobeIdle();
+}
+
+void keybedTask(void *) {
+  for (;;) {
+    scanOnce();
+#if REFACE_JOYSTICK || REFACE_VELOCITY_POT
+    static uint8_t slow = 0;
+    if (++slow >= 8) { // about every 12 ms
+      slow = 0;
+#if REFACE_VELOCITY_POT
+      velPotRaw = (uint16_t)analogRead(REFACE_VEL_POT_PIN);
+#endif
+#if REFACE_JOYSTICK
+      serviceJoystick();
+#endif
+    }
+#endif
+    vTaskDelay(1);
+  }
+}
+
+}  // namespace
+
+void refaceKeybedStart() {
+  for (int bk = 0; bk < 7; bk++) pinMode(REFACE_BK_PINS[bk], OUTPUT);
+  for (int mk = 0; mk < 12; mk++) pinMode(REFACE_MK_PINS[mk], INPUT_PULLUP);
+  strobeIdle();
+  delay(5);
+  // The untouched matrix. Everything after is a change away from this, so a break contact reads the same as a make contact.
+  for (int bk = 0; bk < 7; bk++) {
+    selectStrobe(bk);
+    for (int mk = 0; mk < 12; mk++) restingMap[bk][mk] = readContact(mk);
+  }
+  strobeIdle();
+  for (int mk = 0; mk < 12; mk++) cellResting[mk] = restingMap[0][mk];
+#if REFACE_JOYSTICK
+  analogReadResolution(12);
+  joyCenterX = analogRead(REFACE_JOY_X_PIN);
+  joyCenterY = analogRead(REFACE_JOY_Y_PIN);
+#endif
+  xTaskCreatePinnedToCore(keybedTask, "keybed", 4096, nullptr, 2, nullptr, 1);
+}
+
+int refaceKeybedAvailable() { return (int)keyBytes.count(); }
+int refaceKeybedRead() { return keyBytes.pop(); }
+bool refaceKeybedCell(int mk) { return mk >= 0 && mk < 12 && cellDown[mk]; }
+bool refaceFwButtonLevel() { return refaceKeybedCell(REFACE_CELL_FW) ? LOW : HIGH; }
+bool reface_bt_button_low() { return refaceKeybedCell(REFACE_CELL_BLUETOOTH); }
