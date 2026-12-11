@@ -6,7 +6,7 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
-B="$HERE/build"
+B="${REFACE_BUILD_DIR:-$HOME/Projects/reface_jr/build}" # outside the repo, so nothing of it is ever on main
 S="$B/FoxWizard_Reface"
 P="$B/bt_pre/FoxWizard_Bluetooth"
 FQBN="esp32:esp32:esp32s3:USBMode=default,CDCOnBoot=default,FlashSize=16M,PSRAM=opi,PartitionScheme=app3M_fat9M_16MB,CPUFreq=240,DebugLevel=none"

@@ -24,7 +24,7 @@ The FoxWizard router, Bluetooth side and a 4 channel sound engine on one ESP32-S
 |---|---|
 | USB Port when new and after Factory Reset | Device, so a computer reaches it over USB. On Host, Patchling connects over Bluetooth |
 | Changing USB Port | the whole keyboard restarts |
-| Firmware Update in Patchling | refused for the main brain and both sides. Flash `build/out` by hand |
+| Firmware Update in Patchling | refused for the main brain and both sides. Flash the build by hand |
 | Factory Reset | also returns Sound 1-4 to the factory table and deletes every sample |
 | Sleep with the radio off | never |
 | USB Host 5-7 | free for BLE Hosts and the 2 USB devices, as on a Hella |
@@ -74,8 +74,8 @@ Spec and SysEx: `SOUND_PROTOCOL.md`. Patchling shows the Sound row only for a un
 | Step | Command |
 |---|---|
 | Build | `FoxWizard_Reface/build_reface.sh` (sandbox off) |
-| Output | `FoxWizard_Reface/build/out/FoxWizard_Reface.ino.merged.bin` |
-| Flash | hold BOOT, plug the USB port in, then `esptool.py --chip esp32s3 write_flash 0x0 build/out/FoxWizard_Reface.ino.merged.bin` |
+| Output | `~/Projects/reface_jr/build/out/FoxWizard_Reface.ino.merged.bin` |
+| Flash | hold BOOT, plug the USB port in, then `esptool.py --chip esp32s3 write_flash 0x0 ~/Projects/reface_jr/build/out/FoxWizard_Reface.ino.merged.bin` |
 | Libraries | arduino-esp32 3.3.10, NimBLE-Arduino 2.3.7, AMY Synthesizer 1.2.171 |
 | Board | ESP32S3 Dev Module, USB-OTG (TinyUSB), CDC On Boot Disabled, 16MB, OPI PSRAM, 16M Flash (3MB APP/9.9MB FATFS), Debug None |
 
