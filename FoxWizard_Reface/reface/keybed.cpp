@@ -224,6 +224,7 @@ bool isCell(int mk) {
 // Center is read at start. A change is sent only when it moves past a small step, so a resting stick sends nothing.
 int joyCenterX = 2048, joyCenterY = 2048;
 int lastModCc = -1, lastExprCc = -1, lastVolCc = -1, lastBend = -1;
+bool stickResend = false; // the stick's values go out again on a new key channel, not a move, so the screen keeps "Key Ch"
 
 // Shift + B3 held 2 s: the USB port switches between Device (a computer, flashing) and Host (a USB keyboard or synth plugged in),
 // saved where Patchling's USB Port setting keeps it, and the keyboard restarts as the other kind. Factory Reset makes it Device.
@@ -254,13 +255,14 @@ void serviceKeyChannel() {
   sendBytes(bendCenter, 3);
   servedChannel = ch;
   lastModCc = lastExprCc = lastVolCc = lastBend = -1;
+  stickResend = true;
   if (refacePanel.sustainOn) sendSustain(true);
 }
 
 // What the stick sends, on the screen for 2 s after it last moved. Not at power on, when every value goes out once.
 bool stickPrimed = false;
 void showStick(uint8_t what, int value) {
-  if (!stickPrimed) return;
+  if (!stickPrimed || stickResend) return;
   refacePanel.stickWhat = what;
   refacePanel.stickValue = (int16_t)value;
   refacePanel.lastKey = REFACE_SHOW_STICK;
@@ -324,6 +326,7 @@ void serviceJoystick() {
     const uint8_t m[3] = {(uint8_t)(0xE0 | (refacePanel.keyChannel & 0x0F)), (uint8_t)(bend & 0x7F), (uint8_t)(bend >> 7)};
     sendBytes(m, 3);
   }
+  stickResend = false;
   stickPrimed = true;
 }
 #endif
