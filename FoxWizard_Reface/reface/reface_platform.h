@@ -23,7 +23,7 @@ inline uint64_t time_us_64() { return (uint64_t)esp_timer_get_time(); }
 inline void gpio_pull_up(int) {} // the links are in memory, there is no line to hold idle
 
 // The keyboard has no activity lights.
-#define analogWrite(pin, level) ((void)(pin), (void)(level))
+#define analogWrite(pin, level) refaceLedWrite((pin), (level)) // the three lights go to the screen, no pin is touched
 
 #include "reface_shim.h"
 

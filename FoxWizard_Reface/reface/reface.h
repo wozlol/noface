@@ -36,6 +36,8 @@ enum : uint8_t {
   REFACE_LOOP_RE_OVERDUB = 11, REFACE_LOOP_DOUBLE = 12, REFACE_LOOP_HALF = 13, REFACE_LOOP_NOTE_DELETE = 14,
 };
 bool refaceHotkeyPop(uint8_t &type, uint8_t &a, bool &down); // main loop: the next Shift + key action, false when none
+void refaceLedWrite(uint8_t pin, uint8_t level);                 // the main brain's analogWrite to a light, shown on the screen
+void refaceLooperStatus(uint8_t state, bool overdub, bool paused); // main loop, every pass
 
 // What the OLED shows, written by the keybed task.
 enum : uint8_t { SHIFT_OFF = 0, SHIFT_HELD, SHIFT_LOCKED };
@@ -51,5 +53,10 @@ struct RefacePanel {
   volatile uint16_t velPot, ceilingPot, joyX, joyY; // raw 0-4095, for the panel readout
   volatile int16_t batteryMv;   // -1 until read
   volatile uint8_t oledAddress; // 0 while no screen answers
+  volatile uint8_t ledOut, ledUsb, ledIn; // the main brain's three lights, its own levels (0 off)
+  volatile uint8_t loopState;   // the main brain's LS_*: 0 none, 1 armed, 2 recording, 3 playing, 4 stopped
+  volatile bool loopOverdub, loopPaused;
+  volatile uint8_t guidePage;   // 0-2, the Guide page shown while Shift is on
 };
+constexpr uint8_t REFACE_SHOW_FW = 40, REFACE_SHOW_SPARE = 41; // lastKey values for the two panel buttons
 extern RefacePanel refacePanel;

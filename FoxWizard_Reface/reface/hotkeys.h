@@ -13,7 +13,8 @@ enum : uint8_t {
   HK_OCT_UP,      // the keys an octave up, to +2
   HK_SPARE_NEXT,  // the Spare button's job: Looper, Panic, Sustain
   HK_BLUETOOTH,   // the Bluetooth button: tap adds devices, hold switches the radio, 10 s forgets
-  HK_STICK_LEFT,  // the stick's left half: CC11, or CC7 from the ceiling pot down
+  HK_STICK_LEFT,  // the stick's CC11 or CC7 side
+  HK_GUIDE,       // the next Guide page
 };
 
 struct RefaceHotkey { uint8_t kind, type, a; const char *name; };
@@ -58,7 +59,14 @@ static const RefaceHotkey REFACE_HOTKEYS[37] = {
   {HK_MAIN, REFACE_ACT_LOOPER, REFACE_LOOP_DOUBLE, "Loop Double"},             // A4
   {HK_NONE, 0, 0, nullptr},                                                    // A#4
   {HK_MAIN, REFACE_ACT_LOOPER, REFACE_LOOP_NOTE_DELETE, "Note Delete"},        // B4
-  {HK_MAIN, REFACE_ACT_LOOPER, REFACE_LOOP_BUTTON, "Looper Button"},           // C5
+  {HK_GUIDE, 0, 0, "Guide"},                                                   // C5
+};
+
+// The Guide while Shift is on, one page per octave, C5 steps through them. Each page lists its keys in order from its first key.
+static const char *const REFACE_GUIDE[3][3] = {
+  {"C2 Oct- Ch- Oct+ Ch+", "Panic Spare Stick Echo", "Arp- Tap Arp+ BT"},
+  {"C3 white keys, Stutter:", "4Bar 2Bar 1Bar", "1/2 1/4 1/8"},
+  {"C4 white keys, Looper:", "Play Stop Undo Redo", "Half Dbl NoteDel Guide"},
 };
 
 enum : uint8_t { SPARE_LOOPER = 0, SPARE_PANIC, SPARE_SUSTAIN, SPARE_COUNT };

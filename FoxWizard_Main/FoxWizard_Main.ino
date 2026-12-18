@@ -8431,6 +8431,7 @@ void loop() {
   serviceButton();
 #ifdef FW_REFACE
   refaceServiceHotkeys();
+  refaceLooperStatus(looperState(), looper.overdubbing(), looper.paused());
 #endif
   servicePresets(); // after every input of this pass, before anything that reads the routes
   servicePresetImage();

@@ -18,45 +18,86 @@ U8G2_SSD1306_128X32_UNIVISION_F_HW_I2C oled(U8G2_R0, U8X8_PIN_NONE, REFACE_OLED_
 
 constexpr uint32_t LAST_SHOWN_MS = 2000; // how long a Shift + key's name stays up
 
-// Where the Shift + keys are, shown while Shift is on.
-const char *const GROUP_LINES[2] = {"C2 Oct Ch Panic Spare", "C3 Stutter  C4 Looper"};
 
+// The three lights as on the main board: IN yellow, USB green, OUT red. A filled dot is lit.
+void drawLights() {
+  static const char *const LABELS[3] = {"IN", "USB", "OUT"};
+  const uint8_t levels[3] = {refacePanel.ledIn, refacePanel.ledUsb, refacePanel.ledOut};
+  oled.setFont(u8g2_font_4x6_tf);
+  int x = 0;
+  for (int i = 0; i < 3; i++) {
+    if (levels[i] >= 16) oled.drawDisc(x + 3, 3, 3);
+    else oled.drawCircle(x + 3, 3, 3);
+    oled.drawStr(x + 8, 6, LABELS[i]);
+    x += 8 + oled.getStrWidth(LABELS[i]) + 4;
+  }
+}
+
+const char *loopText() {
+  if (refacePanel.loopOverdub) return "Loop: Overdub";
+  switch (refacePanel.loopState) {
+    case 1: return "Loop: Armed";
+    case 2: return "Loop: Recording";
+    case 3: return refacePanel.loopPaused ? "Loop: Paused" : "Loop: Playing";
+    case 4: return "Loop: Stopped";
+    default: return "Loop: Empty";
+  }
+}
+
+// The name of the last button or Shift + key, for 2 s after it is pressed. Empty when there is none.
+void lastName(char *out, size_t n) {
+  const uint8_t k = refacePanel.lastKey;
+  out[0] = 0;
+  if (k == 0xFF || millis() - refacePanel.lastAtMs >= LAST_SHOWN_MS) return;
+  if (k == REFACE_SHOW_FW) { snprintf(out, n, "FW Button"); return; }
+  if (k == REFACE_SHOW_SPARE) {
+    static const char *const JOBS[SPARE_COUNT] = {"Looper Button", "Panic", "Sustain"};
+    snprintf(out, n, "%s", JOBS[refacePanel.spare % SPARE_COUNT]);
+    return;
+  }
+  if (k >= 37 || !REFACE_HOTKEYS[k].name) return;
+  const RefaceHotkey &h = REFACE_HOTKEYS[k];
+  if (h.kind == HK_SPARE_NEXT) snprintf(out, n, "Spare: %s", REFACE_SPARE_NAMES[refacePanel.spare % SPARE_COUNT]);
+  else if (h.kind == HK_STICK_LEFT) snprintf(out, n, "Stick: %s", REFACE_STICK_NAMES[refacePanel.stickLeft % STICK_COUNT]);
+  else if (h.kind == HK_OCT_DOWN || h.kind == HK_OCT_UP) snprintf(out, n, "Octave %+d", (int)refacePanel.octave);
+  else if (h.kind == HK_GUIDE) out[0] = 0; // the page itself shows
+  else snprintf(out, n, "%s", h.name);
+}
+
+// Shift off: the lights and octave, the looper, then the last button or the Spare job and the battery.
+// Shift on: Shift and the Guide page, with the last Shift + key over the Guide for 2 s.
 void draw() {
-  const uint32_t now = millis();
-  const RefacePanel p = {refacePanel.octave, refacePanel.spare, refacePanel.shift, refacePanel.lastKey, refacePanel.lastAtMs, 0, false};
-  char top[24];
+  char line[32], name[32];
+  lastName(name, sizeof(name));
   oled.clearBuffer();
-  oled.setFont(u8g2_font_6x10_tf);
-  const char *mode = p.shift == SHIFT_LOCKED ? "Shift Locked" : p.shift == SHIFT_HELD ? "Shift" : "FoxWizard";
-  oled.drawStr(0, 7, mode); // 6x10 lines on baselines 7, 18 and 29, so the bottom line's descenders fit on the 32 rows
-  snprintf(top, sizeof(top), "Oct %+d", (int)p.octave);
-  oled.drawStr(128 - oled.getStrWidth(top), 7, top);
-  const bool recent = p.lastKey < 37 && now - p.lastAtMs < LAST_SHOWN_MS && REFACE_HOTKEYS[p.lastKey].name;
-  if (recent) {
-    oled.setFont(u8g2_font_7x13B_tf);
-    const RefaceHotkey &h = REFACE_HOTKEYS[p.lastKey];
-    if (h.kind == HK_SPARE_NEXT) {
-      char line[24];
-      snprintf(line, sizeof(line), "Spare: %s", REFACE_SPARE_NAMES[p.spare % SPARE_COUNT]);
-      oled.drawStr(0, 28, line);
-    } else if (h.kind == HK_STICK_LEFT) {
-      char line[24];
-      snprintf(line, sizeof(line), "Stick Right: %s", REFACE_STICK_NAMES[refacePanel.stickLeft % STICK_COUNT]);
-      oled.drawStr(0, 28, line);
+  if (refacePanel.shift == SHIFT_OFF) {
+    drawLights();
+    oled.setFont(u8g2_font_6x10_tf);
+    snprintf(line, sizeof(line), "Oct %+d", (int)refacePanel.octave);
+    oled.drawStr(128 - oled.getStrWidth(line), 7, line);
+    oled.drawStr(0, 18, loopText());
+    if (name[0]) {
+      oled.drawStr(0, 29, name);
     } else {
-      oled.drawStr(0, 28, h.name);
+      snprintf(line, sizeof(line), "Spare: %s", REFACE_SPARE_NAMES[refacePanel.spare % SPARE_COUNT]);
+      oled.drawStr(0, 29, line);
+      int mv, pct;
+      if (refaceBattery(mv, pct)) snprintf(line, sizeof(line), "%d%%", pct);
+      else snprintf(line, sizeof(line), "Bat --");
+      oled.drawStr(128 - oled.getStrWidth(line), 29, line);
     }
-  } else if (p.shift != SHIFT_OFF) {
-    oled.drawStr(0, 18, GROUP_LINES[0]);
-    oled.drawStr(0, 29, GROUP_LINES[1]);
   } else {
-    char line[24];
-    snprintf(line, sizeof(line), "Spare: %s", REFACE_SPARE_NAMES[p.spare % SPARE_COUNT]);
-    oled.drawStr(0, 18, line);
-    int mv, pct;
-    if (refaceBattery(mv, pct)) snprintf(line, sizeof(line), "Battery %d%%", pct);
-    else snprintf(line, sizeof(line), "Battery --");
-    oled.drawStr(0, 29, line);
+    oled.setFont(u8g2_font_6x10_tf);
+    oled.drawStr(0, 7, refacePanel.shift == SHIFT_LOCKED ? "Shift Locked" : "Shift");
+    snprintf(line, sizeof(line), "Guide %d/3", refacePanel.guidePage + 1);
+    oled.drawStr(128 - oled.getStrWidth(line), 7, line);
+    if (name[0]) {
+      oled.drawStr(0, 22, name);
+    } else {
+      oled.setFont(u8g2_font_5x7_tf);
+      const uint8_t page = refacePanel.guidePage % 3;
+      for (int i = 0; i < 3; i++) oled.drawStr(0, 16 + 7 * i, REFACE_GUIDE[page][i]);
+    }
   }
   oled.sendBuffer();
 }
@@ -103,7 +144,7 @@ void oledTask(void *) {
     if (changes != shownChanges || nameDue) {
       shownChanges = changes;
       shownAt = now;
-      nameUp = refacePanel.lastKey < 37 && now - refacePanel.lastAtMs < LAST_SHOWN_MS;
+      nameUp = refacePanel.lastKey != 0xFF && now - refacePanel.lastAtMs < LAST_SHOWN_MS;
       if (refacePanel.oledAddress) draw();
     }
     if (refacePanel.spareDirty && now - shownAt > 1000) saveSpare(); // a burst of presses saves once

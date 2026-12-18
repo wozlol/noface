@@ -90,7 +90,7 @@ Each button: one leg to board pin 38, the other to a 1N4148's black band, its pl
 | B2 | Bluetooth button: tap, hold, 10 s | G4 | Loop Half |
 | | | A4 | Loop Double |
 | | | B4 | Note Delete, while held |
-| | | C5 | Looper Button |
+| | | C5 | Guide: next page of the Shift screen |
 
 Live Ch and Arp act on every route whose input takes TRS/DIN In channel 1. The table is `reface/hotkeys.h`. The octave starts at 0 every power on.
 

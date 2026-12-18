@@ -13,7 +13,7 @@
 #include "reface_pipe.h"
 #include "hotkeys.h"
 
-RefacePanel refacePanel = {0, SPARE_LOOPER, SHIFT_OFF, 0xFF, 0, 0, false, STICK_CC11, 0, 0, 0, 0, -1, 0};
+RefacePanel refacePanel = {0, SPARE_LOOPER, SHIFT_OFF, 0xFF, 0, 0, false, STICK_CC11, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0, false, false, 0};
 
 namespace {
 
@@ -41,6 +41,7 @@ void panelChanged() { refacePanel.changes = refacePanel.changes + 1; }
 
 void showShift() {
   refacePanel.shift = shiftLocked ? SHIFT_LOCKED : shiftHeld ? SHIFT_HELD : SHIFT_OFF;
+  if (refacePanel.shift == SHIFT_OFF) refacePanel.guidePage = 0; // the Guide starts at C2 next time
   panelChanged();
 }
 
@@ -109,6 +110,7 @@ void hotkey(int k, bool down) {
       }
       break;
     case HK_BLUETOOTH: btHeld = down; break;
+    case HK_GUIDE: if (down) refacePanel.guidePage = (refacePanel.guidePage + 1) % 3; break;
     case HK_STICK_LEFT:
       if (down) {
         refacePanel.stickLeft = (refacePanel.stickLeft + 1) % STICK_COUNT;
@@ -183,9 +185,17 @@ void onSpare(bool down) {
   }
 }
 
+void showButton(uint8_t which) {
+  refacePanel.lastKey = which;
+  refacePanel.lastAtMs = millis();
+  panelChanged();
+}
+
 void onCellEdge(int mk, bool down) {
   if (mk == REFACE_CELL_SHIFT) onShift(down);
   if (mk == REFACE_CELL_SPARE) onSpare(down);
+  if (down && mk == REFACE_CELL_SPARE) showButton(REFACE_SHOW_SPARE);
+  if (down && mk == REFACE_CELL_FW) showButton(REFACE_SHOW_FW);
 }
 
 bool isCell(int mk) {
@@ -387,5 +397,22 @@ void refaceKeybedFactoryReset() {
   refacePanel.spare = SPARE_LOOPER;
   refacePanel.stickLeft = STICK_CC11;
   refacePanel.spareDirty = false;
+  panelChanged();
+}
+
+// The lights are 2 (OUT, red), 3 (USB, green) and 4 (IN, yellow) on the main board. The screen redraws when one turns on or off.
+void refaceLedWrite(uint8_t pin, uint8_t level) {
+  volatile uint8_t *led = pin == 2 ? &refacePanel.ledOut : pin == 3 ? &refacePanel.ledUsb : pin == 4 ? &refacePanel.ledIn : nullptr;
+  if (!led) return;
+  const bool wasOn = *led >= 16, isOn = level >= 16;
+  *led = level;
+  if (wasOn != isOn) panelChanged();
+}
+
+void refaceLooperStatus(uint8_t state, bool overdub, bool paused) {
+  if (state == refacePanel.loopState && overdub == refacePanel.loopOverdub && paused == refacePanel.loopPaused) return;
+  refacePanel.loopState = state;
+  refacePanel.loopOverdub = overdub;
+  refacePanel.loopPaused = paused;
   panelChanged();
 }
