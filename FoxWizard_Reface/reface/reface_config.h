@@ -50,7 +50,11 @@ constexpr int REFACE_VEL_POT_PIN = 10;  // all the way down leaves velocity alon
 // ---- DIN MIDI OUT (shares GPIO43 with the COM port's TX) -------------------------------------------------------------------
 constexpr int REFACE_DIN_TX_PIN = 43;
 
-// ---- PCM5102A I2S DAC, SCK tied to GND on the module. Not fitted yet. LRCK moved off 48, the battery light --------------------------------------------------------------------------
+// ---- PCM5102A I2S DAC, SCK tied to GND on the module. Off until fitted: the pins stay untouched and the sound engine runs silent.
+// LRCK has no free pin yet (48 is the battery light, 11 the CC7 ceiling pot), pick one when the DAC goes in.
+#ifndef REFACE_DAC
+#define REFACE_DAC 0
+#endif --------------------------------------------------------------------------
 constexpr int REFACE_I2S_BCK_PIN = 45;
 constexpr int REFACE_I2S_LRCK_PIN = 11;
 constexpr int REFACE_I2S_DIN_PIN = 47;

@@ -393,7 +393,9 @@ void soundTask(void *) {
   c.i2s_din = -1;
   c.i2s_mclk = -1;
   amy_start(c);
+#if REFACE_DAC
   esp32_setup_i2s();
+#endif
 
   for (uint8_t ch = 0; ch < REFACE_SOUND_CHANNELS; ++ch) {
     for (uint8_t v = 0; v < REFACE_SAMPLE_VOICES_MAX; ++v) voiceNote[ch][v] = -1;
@@ -421,7 +423,11 @@ void soundTask(void *) {
       int32_t v = (int32_t)block[i] * 2;
       block[i] = (int16_t)(v > 32767 ? 32767 : (v < -32768 ? -32768 : v));
     }
+#if REFACE_DAC
     amy_i2s_write((const uint8_t *)block, AMY_BLOCK_SIZE * AMY_NCHANS * sizeof(int16_t)); // waits for room, paces the task
+#else
+    vTaskDelay(pdMS_TO_TICKS(AMY_BLOCK_SIZE * 1000 / AMY_SAMPLE_RATE)); // no DAC: a block's worth of time instead
+#endif
   }
 }
 
