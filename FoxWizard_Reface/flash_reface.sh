@@ -16,6 +16,19 @@ if [ ! -x "$TOOL" ] || [ "$(dirname "$0")/reface_tool.swift" -nt "$TOOL" ]; then
   swiftc -O "$(dirname "$0")/reface_tool.swift" -o "$TOOL"
 fi
 
+# The keyboard is the only Espressif USB device (vendor 0x303A, 12346) and the only FoxWizard plugged in. A FoxWizard unit shares
+# the name, so with one plugged in the restart request and the serial port could reach the wrong device: refuse instead.
+step "Checking that the keyboard is the only FoxWizard plugged in"
+USB=$(ioreg -p IOUSB -l -w0)
+ESP=$(echo "$USB" | grep -c '"idVendor" = 12346')
+FOX=$(echo "$USB" | grep -c '"USB Product Name" = "FoxWizard')
+if [ "$ESP" -ne 1 ] || [ "$FOX" -gt 1 ]; then
+  echo "Plug in only the keyboard: found $ESP Espressif device(s) and $FOX FoxWizard device(s)"; exit 1
+fi
+if [ "$FOX" -eq 1 ] && ! echo "$USB" | grep -B60 '"idVendor" = 12346' | grep -q '"USB Product Name" = "FoxWizard'; then
+  echo "The FoxWizard plugged in is not the keyboard: unplug it and plug in only the keyboard"; exit 1
+fi
+
 port() { ls /dev/cu.usbmodem* 2>/dev/null | head -1; }
 P=$(port)
 if [ -z "$P" ]; then
