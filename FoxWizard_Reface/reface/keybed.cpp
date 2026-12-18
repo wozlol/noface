@@ -13,7 +13,7 @@
 #include "reface_pipe.h"
 #include "hotkeys.h"
 
-RefacePanel refacePanel = {0, SPARE_LOOPER, SHIFT_OFF, 0xFF, 0, 0, false, STICK_CC11, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0, false, false, 0};
+RefacePanel refacePanel = {0, SPARE_LOOPER, SHIFT_OFF, 0xFF, 0, 0, false, STICK_CC11, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0, false, false, 0, 0};
 
 namespace {
 
@@ -400,19 +400,19 @@ void refaceKeybedFactoryReset() {
   panelChanged();
 }
 
-// The lights are 2 (OUT, red), 3 (USB, green) and 4 (IN, yellow) on the main board. The screen redraws when one turns on or off.
+// The lights are 2 (OUT), 3 (USB) and 4 (IN) on the main board. Kept, not shown: the screen shows the looper itself.
 void refaceLedWrite(uint8_t pin, uint8_t level) {
-  volatile uint8_t *led = pin == 2 ? &refacePanel.ledOut : pin == 3 ? &refacePanel.ledUsb : pin == 4 ? &refacePanel.ledIn : nullptr;
-  if (!led) return;
-  const bool wasOn = *led >= 16, isOn = level >= 16;
-  *led = level;
-  if (wasOn != isOn) panelChanged();
+  if (pin == 2) refacePanel.ledOut = level;
+  else if (pin == 3) refacePanel.ledUsb = level;
+  else if (pin == 4) refacePanel.ledIn = level;
 }
 
-void refaceLooperStatus(uint8_t state, bool overdub, bool paused) {
-  if (state == refacePanel.loopState && overdub == refacePanel.loopOverdub && paused == refacePanel.loopPaused) return;
+void refaceLooperStatus(uint8_t state, bool overdub, bool paused, uint8_t bars) {
+  if (state == refacePanel.loopState && overdub == refacePanel.loopOverdub && paused == refacePanel.loopPaused &&
+      bars == refacePanel.loopBars) return;
   refacePanel.loopState = state;
   refacePanel.loopOverdub = overdub;
   refacePanel.loopPaused = paused;
+  refacePanel.loopBars = bars;
   panelChanged();
 }

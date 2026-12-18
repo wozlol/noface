@@ -19,29 +19,14 @@ U8G2_SSD1306_128X32_UNIVISION_F_HW_I2C oled(U8G2_R0, U8X8_PIN_NONE, REFACE_OLED_
 constexpr uint32_t LAST_SHOWN_MS = 2000; // how long a Shift + key's name stays up
 
 
-// The three lights as on the main board: IN yellow, USB green, OUT red. A filled dot is lit.
-void drawLights() {
-  static const char *const LABELS[3] = {"IN", "USB", "OUT"};
-  const uint8_t levels[3] = {refacePanel.ledIn, refacePanel.ledUsb, refacePanel.ledOut};
-  oled.setFont(u8g2_font_4x6_tf);
-  int x = 0;
-  for (int i = 0; i < 3; i++) {
-    if (levels[i] >= 16) oled.drawDisc(x + 3, 3, 3);
-    else oled.drawCircle(x + 3, 3, 3);
-    oled.drawStr(x + 8, 6, LABELS[i]);
-    x += 8 + oled.getStrWidth(LABELS[i]) + 4;
-  }
-}
-
-const char *loopText() {
-  if (refacePanel.loopOverdub) return "Loop: Overdub";
-  switch (refacePanel.loopState) {
-    case 1: return "Loop: Armed";
-    case 2: return "Loop: Recording";
-    case 3: return refacePanel.loopPaused ? "Loop: Paused" : "Loop: Playing";
-    case 4: return "Loop: Stopped";
-    default: return "Loop: Empty";
-  }
+// The looper as tape machines show it, top left: a filled circle recording or overdubbing, a triangle playing, an open circle armed,
+// a square stopped or paused, nothing with no loop.
+void drawLoopSymbol() {
+  const uint8_t st = refacePanel.loopState;
+  if (st == 2 || refacePanel.loopOverdub) oled.drawDisc(4, 4, 4);
+  else if (st == 3 && !refacePanel.loopPaused) oled.drawTriangle(0, 0, 0, 8, 8, 4);
+  else if (st == 1) oled.drawCircle(4, 4, 4);
+  else if (st == 3 || st == 4) oled.drawBox(0, 0, 9, 9);
 }
 
 // The name of the last button or Shift + key, for 2 s after it is pressed. Empty when there is none.
@@ -64,28 +49,28 @@ void lastName(char *out, size_t n) {
   else snprintf(out, n, "%s", h.name);
 }
 
-// Shift off: the lights and octave, the looper, then the last button or the Spare job and the battery.
+// Shift off: the looper and its bars, the octave, the Spare job and the battery, then the last button for 2 s.
 // Shift on: Shift and the Guide page, with the last Shift + key over the Guide for 2 s.
 void draw() {
   char line[32], name[32];
   lastName(name, sizeof(name));
   oled.clearBuffer();
   if (refacePanel.shift == SHIFT_OFF) {
-    drawLights();
+    drawLoopSymbol();
     oled.setFont(u8g2_font_6x10_tf);
+    const uint8_t bars = refacePanel.loopBars;
+    if (bars == 0) snprintf(line, sizeof(line), "Free");
+    else snprintf(line, sizeof(line), bars == 1 ? "%u Bar" : "%u Bars", bars);
+    oled.drawStr(13, 8, line);
     snprintf(line, sizeof(line), "Oct %+d", (int)refacePanel.octave);
-    oled.drawStr(128 - oled.getStrWidth(line), 7, line);
-    oled.drawStr(0, 18, loopText());
-    if (name[0]) {
-      oled.drawStr(0, 29, name);
-    } else {
-      snprintf(line, sizeof(line), "Spare: %s", REFACE_SPARE_NAMES[refacePanel.spare % SPARE_COUNT]);
-      oled.drawStr(0, 29, line);
-      int mv, pct;
-      if (refaceBattery(mv, pct)) snprintf(line, sizeof(line), "%d%%", pct);
-      else snprintf(line, sizeof(line), "Bat --");
-      oled.drawStr(128 - oled.getStrWidth(line), 29, line);
-    }
+    oled.drawStr(128 - oled.getStrWidth(line), 8, line);
+    snprintf(line, sizeof(line), "Spare: %s", REFACE_SPARE_NAMES[refacePanel.spare % SPARE_COUNT]);
+    oled.drawStr(0, 19, line);
+    int mv, pct;
+    if (refaceBattery(mv, pct)) snprintf(line, sizeof(line), "%d%%", pct);
+    else snprintf(line, sizeof(line), "Bat --");
+    oled.drawStr(128 - oled.getStrWidth(line), 19, line);
+    if (name[0]) oled.drawStr(0, 30, name);
   } else {
     oled.setFont(u8g2_font_6x10_tf);
     oled.drawStr(0, 7, refacePanel.shift == SHIFT_LOCKED ? "Shift Locked" : "Shift");

@@ -5094,6 +5094,15 @@ static_assert(LOOP_ACT_BUTTON == REFACE_LOOP_BUTTON && LOOP_ACT_PLAY_ARM_REC == 
               LOOP_ACT_RE_OVERDUB == REFACE_LOOP_RE_OVERDUB && LOOP_ACT_DOUBLE == REFACE_LOOP_DOUBLE &&
               LOOP_ACT_HALF == REFACE_LOOP_HALF && LOOP_ACT_NOTE_DELETE == REFACE_LOOP_NOTE_DELETE, "reface.h looper numbers");
 
+// The loop's length in bars for the screen, as Double and Half count it. With no loop, the Length the next take gets, 0 Free.
+uint8_t refaceLoopBars() {
+  const fw::LoopTrackState &t = looper.track(0);
+  if (t.count == 0 || t.hidden || t.lengthUs == 0) return looperSettings.bars <= 16 ? looperSettings.bars : 0;
+  const uint32_t barUs = looperBarUs();
+  const uint32_t bars = barUs ? (t.lengthUs + barUs / 2) / barUs : 1;
+  return bars < 1 ? 1 : (bars > 64 ? 64 : bars);
+}
+
 void refaceServiceHotkeys() {
   uint8_t type, a;
   bool down;
@@ -8431,7 +8440,7 @@ void loop() {
   serviceButton();
 #ifdef FW_REFACE
   refaceServiceHotkeys();
-  refaceLooperStatus(looperState(), looper.overdubbing(), looper.paused());
+  refaceLooperStatus(looperState(), looper.overdubbing(), looper.paused(), refaceLoopBars());
 #endif
   servicePresets(); // after every input of this pass, before anything that reads the routes
   servicePresetImage();
