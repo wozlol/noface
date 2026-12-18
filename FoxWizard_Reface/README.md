@@ -108,7 +108,8 @@ Live Ch and Arp act on every route whose input takes TRS/DIN In channel 1. The t
 |---|---|
 | Build | `FoxWizard_Reface/build_reface.sh` (sandbox off) |
 | Output | `~/Projects/reface_jr/build/out/FoxWizard_Reface.ino.merged.bin` |
-| Flash | hold BOOT, plug the USB port in, then `esptool.py --chip esp32s3 write_flash 0x0 ~/Projects/reface_jr/build/out/FoxWizard_Reface.ino.merged.bin` |
+| Flash | `FoxWizard_Reface/flash_reface.sh`, no buttons: the keyboard restarts into USB download mode on SysEx 0x5B, then the bootloader, partitions and app are written. Settings, routes and samples stay. A first flash, or a keyboard that does not answer, needs BOOT held while tapping RST |
+| Readout | `~/Projects/reface_jr/build/reface_tool panel`: screen address, battery mV, pots and stick |
 | Libraries | arduino-esp32 3.3.10, NimBLE-Arduino 2.3.7, AMY Synthesizer 1.2.171, U8g2 2.34.22 |
 | Board | ESP32S3 Dev Module, USB-OTG (TinyUSB), CDC On Boot Disabled, 16MB, OPI PSRAM, 16M Flash (3MB APP/9.9MB FATFS), Debug None |
 

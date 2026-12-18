@@ -8,6 +8,8 @@
 // Threads: the sound task on core 0 owns AMY, the link's far end and every sample in PSRAM. The main brain's loop (core 1) answers
 // the SysEx, writes the files and the settings, and asks the sound task to apply them.
 
+#include "esp32-hal-tinyusb.h"
+#include "soc/rtc_cntl_reg.h"
 #include <Arduino.h>
 #include <AMY-Arduino.h>
 #include <LittleFS.h>
@@ -434,7 +436,7 @@ void soundTask(void *) {
 // ---- SysEx, in the main brain's loop ----------------------------------------------------------------------------------------
 constexpr uint8_t CMD_SOUND_GET = 0x50, CMD_SOUND_DATA = 0x51, CMD_SOUND_SET = 0x52, CMD_SAMPLE_BEGIN = 0x53, CMD_SAMPLE_DATA = 0x54,
                   CMD_SAMPLE_END = 0x55, CMD_SAMPLE_CLEAR = 0x56, CMD_SAMPLE_INFO = 0x57, CMD_SAMPLE_INFO_DATA = 0x58,
-                  CMD_PANEL_GET = 0x59, CMD_PANEL_DATA = 0x5A;
+                  CMD_PANEL_GET = 0x59, CMD_PANEL_DATA = 0x5A, CMD_DOWNLOAD = 0x5B;
 constexpr uint8_t ACK_OK = 0, ACK_BAD_INDEX = 1, ACK_BAD_DATA = 2, ACK_FULL = 3;
 
 struct Upload {
@@ -601,6 +603,15 @@ void refaceSysex(uint8_t port, uint8_t cmd, const uint8_t *p, uint8_t len) {
       appendReply(refacePanel.spare);
       appendReply((uint8_t)(refacePanel.octave + 2));
       sendReply(port);
+      return;
+    }
+
+    case CMD_DOWNLOAD: { // restart into the chip's own USB download mode, so flash_reface.sh needs no buttons
+      static const uint8_t WORD[5] = {'F', 'L', 'A', 'S', 'H'};
+      if (len != 5 || memcmp(p, WORD, 5) != 0) return;
+      delay(50); // the reply path is idle, let USB settle
+      REG_WRITE(RTC_CNTL_OPTION1_REG, RTC_CNTL_FORCE_DOWNLOAD_BOOT);
+      usb_persist_restart(RESTART_BOOTLOADER);
       return;
     }
 
