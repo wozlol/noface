@@ -78,6 +78,7 @@ void oledTask(void *) {
       draw();
     }
     if (refacePanel.spareDirty && now - shownAt > 1000) saveSpare(); // a burst of presses saves once
+    refaceBatteryService();
     vTaskDelay(pdMS_TO_TICKS(20));
   }
 }

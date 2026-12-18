@@ -24,6 +24,13 @@ constexpr int REFACE_CELL_SPARE = 3; // board pin 8. Looper, Panic or Sustain, p
 constexpr uint32_t REFACE_SHIFT_TAP_MS = 300;    // a press shorter than this with no key used is a tap
 constexpr uint32_t REFACE_SHIFT_DOUBLE_MS = 400; // the second tap within this after the first locks Shift
 
+// ---- Battery light: the board's own RGB light, battery straight to the sense pin (NiMH only, no divider) ----------------------
+constexpr int REFACE_LED_PIN = 48;          // the RGB light on the board
+constexpr int REFACE_BAT_PIN = 14;          // battery + ahead of the boost converter
+constexpr int REFACE_BAT_CELLS = 2;         // NiMH AA cells in series
+constexpr int REFACE_BAT_NONE_MV = 1500;    // below this no battery is seen and the light stays off
+constexpr uint8_t REFACE_LED_LEVEL = 84;    // a third of full brightness
+
 // ---- OLED, 0.91" SSD1306 128x32 on I2C ---------------------------------------------------------------------------------------
 constexpr int REFACE_OLED_SDA_PIN = 44;
 constexpr int REFACE_OLED_SCL_PIN = 21;
@@ -43,9 +50,9 @@ constexpr int REFACE_VEL_POT_PIN = 10;  // all the way down leaves velocity alon
 // ---- DIN MIDI OUT (shares GPIO43 with the COM port's TX) -------------------------------------------------------------------
 constexpr int REFACE_DIN_TX_PIN = 43;
 
-// ---- PCM5102A I2S DAC, SCK tied to GND on the module --------------------------------------------------------------------------
+// ---- PCM5102A I2S DAC, SCK tied to GND on the module. Not fitted yet. LRCK moved off 48, the battery light --------------------------------------------------------------------------
 constexpr int REFACE_I2S_BCK_PIN = 45;
-constexpr int REFACE_I2S_LRCK_PIN = 48;
+constexpr int REFACE_I2S_LRCK_PIN = 11;
 constexpr int REFACE_I2S_DIN_PIN = 47;
 
 // ---- Sound engine -----------------------------------------------------------------------------------------------------------

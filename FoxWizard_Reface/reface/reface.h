@@ -22,6 +22,8 @@ int refaceKeybedAvailable();
 void refaceSoundStart();
 void refaceBtStart();
 void refaceOledStart();
+void refaceBatteryService();        // the battery light, from the OLED task
+bool refaceBattery(int &mv, int &percent); // false when no battery is seen
 void refaceKeybedFactoryReset();    // the Spare button back to Looper
 
 // Shift + key actions for the main brain, the mapper's own numbers. FoxWizard_Main.ino checks them against its enums.

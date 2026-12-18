@@ -35,7 +35,7 @@ The FoxWizard router, Bluetooth side and a 4 channel sound engine on one ESP32-S
 |---|---|---|---|
 | loopTask | 1 | 1 | main brain `setup()` and `loop()`, watched by the task watchdog at 4 s |
 | keybed | 1 | 2 | scan, about 0.45 ms, then sleeps 1 ms |
-| oled | 0 | 1 | redraws on a change, saves the Spare button's job |
+| oled | 0 | 1 | redraws on a change, saves the Spare button's job, battery light every 10 s |
 | bt | 0 | 5 | Bluetooth side `setup()` and `loop()` |
 | sound | 0 | 4 | link to the main brain, AMY render, I2S write, sample loads |
 
@@ -46,8 +46,8 @@ The FoxWizard router, Bluetooth side and a 4 channel sound engine on one ESP32-S
 | Looper, note stacks, stutter history, echo engine, pending table, Bluetooth peers, link rings | PSRAM (`REFACE_PSRAM`, `refacePsram`) |
 | AMY events, oscillators, synth state, delay lines, samples, SysEx | PSRAM, AMYboard's caps |
 | AMY render blocks | internal |
-| Static internal RAM | 165,992 of 327,680 bytes |
-| App | 1,330,799 of 3,145,728 bytes |
+| Static internal RAM | 166,264 of 327,680 bytes |
+| App | 1,341,959 of 3,145,728 bytes |
 
 ## Sound Engine
 
@@ -70,7 +70,7 @@ Spec and SysEx: `SOUND_PROTOCOL.md`. Patchling shows the Sound row only for a un
 | Shift | 3 | held: Shift. Two taps: Shift locked until the next press |
 | Spare | 8 | Looper (one-button looper), Panic or Sustain (CC64 on channel 1). Shift + F2 steps through them, saved |
 
-Each button: one leg to board pin 38, the other to a 1N4148's black band, its plain end to the sense pin. OLED: SSD1306 128x32, SDA to RX (GPIO 44), SCL to 21 (GPIO 21), 3V3. DIN MIDI OUT is on TX (GPIO 43).
+Each button: one leg to board pin 38, the other to a 1N4148's black band, its plain end to the sense pin. OLED: SSD1306 128x32, SDA to RX (GPIO 44), SCL to 21 (GPIO 21), 3V3. DIN MIDI OUT is on TX (GPIO 43). Battery light: the board RGB light on 48 (GPIO 48), green, yellow under 40%, red under 15%, a third of full brightness, from NiMH cells straight to 14 (GPIO 14). DAC pins when fitted: BCK 45, LRCK 11, DIN 47.
 
 ## Shift + Key
 
