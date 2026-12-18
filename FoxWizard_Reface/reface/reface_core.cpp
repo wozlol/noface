@@ -111,6 +111,17 @@ bool Adafruit_USBD_MIDI::begin() {
   usbMidi = new USBMIDI(name_);
   usbMidi->begin();
   usbStarted = USB.begin();
+  // After a restart that was not a power on, such as the end of flash_reface.sh, a Mac can leave the MIDI port offline until the
+  // cable is replugged. One soft unplug and replug a moment after starting brings it online.
+  if (usbStarted && esp_reset_reason() != ESP_RST_POWERON) {
+    xTaskCreatePinnedToCore([](void *) {
+      vTaskDelay(pdMS_TO_TICKS(1500));
+      tud_disconnect();
+      vTaskDelay(pdMS_TO_TICKS(500));
+      tud_connect();
+      vTaskDelete(nullptr);
+    }, "usbreplug", 2048, nullptr, 1, nullptr, 0);
+  }
   return usbStarted;
 }
 

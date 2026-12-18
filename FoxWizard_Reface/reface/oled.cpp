@@ -28,9 +28,9 @@ void draw() {
   oled.clearBuffer();
   oled.setFont(u8g2_font_6x10_tf);
   const char *mode = p.shift == SHIFT_LOCKED ? "Shift Locked" : p.shift == SHIFT_HELD ? "Shift" : "FoxWizard";
-  oled.drawStr(0, 9, mode);
+  oled.drawStr(0, 7, mode); // 6x10 lines on baselines 7, 18 and 29, so the bottom line's descenders fit on the 32 rows
   snprintf(top, sizeof(top), "Oct %+d", (int)p.octave);
-  oled.drawStr(128 - oled.getStrWidth(top), 9, top);
+  oled.drawStr(128 - oled.getStrWidth(top), 7, top);
   const bool recent = p.lastKey < 37 && now - p.lastAtMs < LAST_SHOWN_MS && REFACE_HOTKEYS[p.lastKey].name;
   if (recent) {
     oled.setFont(u8g2_font_7x13B_tf);
@@ -47,16 +47,16 @@ void draw() {
       oled.drawStr(0, 28, h.name);
     }
   } else if (p.shift != SHIFT_OFF) {
-    oled.drawStr(0, 20, GROUP_LINES[0]);
-    oled.drawStr(0, 31, GROUP_LINES[1]);
+    oled.drawStr(0, 18, GROUP_LINES[0]);
+    oled.drawStr(0, 29, GROUP_LINES[1]);
   } else {
     char line[24];
     snprintf(line, sizeof(line), "Spare: %s", REFACE_SPARE_NAMES[p.spare % SPARE_COUNT]);
-    oled.drawStr(0, 20, line);
+    oled.drawStr(0, 18, line);
     int mv, pct;
     if (refaceBattery(mv, pct)) snprintf(line, sizeof(line), "Battery %d%%", pct);
     else snprintf(line, sizeof(line), "Battery --");
-    oled.drawStr(0, 31, line);
+    oled.drawStr(0, 29, line);
   }
   oled.sendBuffer();
 }
