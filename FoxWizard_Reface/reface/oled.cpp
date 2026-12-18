@@ -34,7 +34,21 @@ void lastName(char *out, size_t n) {
   const uint8_t k = refacePanel.lastKey;
   out[0] = 0;
   if (k == 0xFF || millis() - refacePanel.lastAtMs >= LAST_SHOWN_MS) return;
-  if (k == REFACE_SHOW_FW) { snprintf(out, n, "FW Button"); return; }
+  if (k == REFACE_SHOW_FW) {
+    // The Button Action as Patchling names it
+    static const char *const ACTIONS[13] = {"Panic", "Pitch Up", "Pitch Down", "Mod", "CC Momentary", "CC Toggle", "Octave Up",
+                                            "Octave Down", "Note Momentary", "Note Toggle", "Tap Tempo", "Looper", "Preset"};
+    const uint8_t a = refacePanel.fwAction;
+    snprintf(out, n, "FW: %s", a < 13 ? ACTIONS[a] : "?");
+    return;
+  }
+  if (k == REFACE_SHOW_LIVE_CH) {
+    const int c = refacePanel.liveChannel;
+    if (c == -2) snprintf(out, n, "Live Ch: No Route");
+    else if (c < 0) snprintf(out, n, "Live Ch: Own");
+    else snprintf(out, n, "Live Ch %d", c + 1);
+    return;
+  }
   if (k == REFACE_SHOW_STICK) {
     static const char *const WHAT[4] = {"CC1 Mod", "CC11 Exp", "CC7 Vol", "Bend"};
     const uint8_t w = refacePanel.stickWhat & 3;
@@ -43,8 +57,10 @@ void lastName(char *out, size_t n) {
     return;
   }
   if (k == REFACE_SHOW_SPARE) {
-    static const char *const JOBS[SPARE_COUNT] = {"Looper Button", "Panic", "Sustain"};
-    snprintf(out, n, "%s", JOBS[refacePanel.spare % SPARE_COUNT]);
+    const uint8_t j = refacePanel.spare % SPARE_COUNT;
+    if (j == SPARE_LOOPER) snprintf(out, n, "Looper Button");
+    else if (j == SPARE_SUSTAIN) snprintf(out, n, "Sustain");
+    else snprintf(out, n, refacePanel.sustainOn ? "Sustain On" : "Sustain Off");
     return;
   }
   if (k >= 37 || !REFACE_HOTKEYS[k].name) return;
@@ -53,6 +69,12 @@ void lastName(char *out, size_t n) {
   else if (h.kind == HK_STICK_LEFT) snprintf(out, n, "Stick: %s", REFACE_STICK_NAMES[refacePanel.stickLeft % STICK_COUNT]);
   else if (h.kind == HK_OCT_DOWN || h.kind == HK_OCT_UP) snprintf(out, n, "Octave %+d", (int)refacePanel.octave);
   else if (h.kind == HK_GUIDE) out[0] = 0; // the page itself shows
+  else if (h.kind == HK_MAIN && h.type == REFACE_ACT_BPM) snprintf(out, n, "BPM %u", (unsigned)refacePanel.bpm);
+  else if (h.kind == HK_MAIN && h.type == REFACE_ACT_BARS) {
+    if (refacePanel.loopBars == 0) snprintf(out, n, "Bars: Free");
+    else snprintf(out, n, "Bars: %u", (unsigned)refacePanel.loopBars);
+  }
+  else if (h.kind == HK_MAIN && h.type == REFACE_ACT_LIVE_CHANNEL_STEP) out[0] = 0; // the main brain's answer shows
   else snprintf(out, n, "%s", h.name);
 }
 

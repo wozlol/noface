@@ -13,7 +13,7 @@
 #include "reface_pipe.h"
 #include "hotkeys.h"
 
-RefacePanel refacePanel = {0, SPARE_LOOPER, SHIFT_OFF, 0xFF, 0, 0, false, STICK_CC11, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0, false, false, 0, 0, 0, 0};
+RefacePanel refacePanel = {0, SPARE_LOOPER, SHIFT_OFF, 0xFF, 0, 0, false, STICK_CC11, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0, false, false, 0, 0, 0, 0, 120, 0, -2, false};
 
 namespace {
 
@@ -105,6 +105,7 @@ void hotkey(int k, bool down) {
     case HK_OCT_UP: if (down && refacePanel.octave < 2) refacePanel.octave = refacePanel.octave + 1; break;
     case HK_SPARE_NEXT:
       if (down) {
+        if (refacePanel.sustainOn) { refacePanel.sustainOn = false; sendSustain(false); } // the pedal never stays down
         refacePanel.spare = (refacePanel.spare + 1) % SPARE_COUNT;
         refacePanel.spareDirty = true;
       }
@@ -180,8 +181,13 @@ void onSpare(bool down) {
   if (down) spareDownJob = refacePanel.spare;
   switch (spareDownJob) {
     case SPARE_LOOPER: mainAction(REFACE_ACT_LOOPER, REFACE_LOOP_BUTTON, down); break;
-    case SPARE_PANIC: if (down) mainAction(REFACE_ACT_PANIC, 0, true); break;
     case SPARE_SUSTAIN: sendSustain(down); break;
+    case SPARE_SUSTAIN_TOGGLE:
+      if (down) {
+        refacePanel.sustainOn = !refacePanel.sustainOn;
+        sendSustain(refacePanel.sustainOn);
+      }
+      break;
   }
 }
 
@@ -430,5 +436,19 @@ void refaceLooperStatus(uint8_t state, bool overdub, bool paused, uint8_t bars) 
   refacePanel.loopOverdub = overdub;
   refacePanel.loopPaused = paused;
   refacePanel.loopBars = bars;
+  panelChanged();
+}
+
+void refaceMainStatus(uint16_t bpm, uint8_t buttonAction) {
+  if (bpm == refacePanel.bpm && buttonAction == refacePanel.fwAction) return;
+  refacePanel.bpm = bpm;
+  refacePanel.fwAction = buttonAction;
+  panelChanged();
+}
+
+void refaceShowLiveChannel(int8_t channel) {
+  refacePanel.liveChannel = channel;
+  refacePanel.lastKey = REFACE_SHOW_LIVE_CH;
+  refacePanel.lastAtMs = millis();
   panelChanged();
 }

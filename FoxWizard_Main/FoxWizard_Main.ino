@@ -5103,11 +5103,38 @@ uint8_t refaceLoopBars() {
   return bars < 1 ? 1 : (bars > 64 ? 64 : bars);
 }
 
+// Shift + the Bars keys: with a loop, Double and Half. With none, the next take's Length steps Free, 1, 2, 4, 8, 16.
+void refaceStepBars(bool up) {
+  const fw::LoopTrackState &t = looper.track(0);
+  if (t.count && !t.hidden && t.lengthUs) { looperResize(up); return; }
+  static const uint8_t STEPS[6] = {0, 1, 2, 4, 8, 16};
+  const uint8_t now = looperSettings.bars <= 16 ? looperSettings.bars : 0;
+  int i = up ? 0 : 5;
+  if (up) { while (i < 5 && STEPS[i] <= now) ++i; if (STEPS[i] <= now) i = 5; } // the next step above
+  else { while (i > 0 && STEPS[i] >= now) --i; }                                   // the next step below, Free last
+  looperSettings.bars = STEPS[i];
+  if (looper.recordingArmed()) looper.setRecordFixedLengthUs(STEPS[i] ? looperBarUs() * STEPS[i] : 0);
+}
+
+// The Live Channel of the first route the keys reach, for the screen: -2 no route, -1 the route's own channels.
+int8_t refaceKeysLiveChannel() {
+  for (uint16_t i = 0; i < routeCount; ++i) if (routeAcceptsSource(routes[i], DEV_TRS, 0)) return liveChannel[i];
+  return -2;
+}
+
 void refaceServiceHotkeys() {
   uint8_t type, a;
   bool down;
   while (refaceHotkeyPop(type, a, down)) {
     switch (type) {
+      case REFACE_ACT_BPM:
+        if (down) {
+          const int bpm = (globalSettings.bpm ? globalSettings.bpm : 120) + (a ? 1 : -1);
+          globalSettings.bpm = (uint16_t)(bpm < 20 ? 20 : (bpm > 300 ? 300 : bpm)); // kept until Save to Device, like Tap Tempo
+          applyClockConfig();
+        }
+        break;
+      case REFACE_ACT_BARS: if (down) refaceStepBars(a != 0); break;
       case ACT_LOOPER: looperAction(a, down); break;
       case ACT_STUTTER_LENGTH: if (a < STUTTER_LENGTH_PRESETS) stutterPress(ARP_SQUARES + 1 + a, down); break;
       case ACT_PANIC: if (down) sendPanic(); break;
@@ -5119,6 +5146,7 @@ void refaceServiceHotkeys() {
           bool toggle = false;
           if (routeAcceptsSource(routes[i], DEV_TRS, 0)) runAction(i, act, down ? PHASE_PRESS : PHASE_RELEASE, 127, toggle, false);
         }
+        if (type == ACT_LIVE_CHANNEL_STEP && down) refaceShowLiveChannel(refaceKeysLiveChannel());
         break;
       }
     }
@@ -5779,6 +5807,12 @@ void dispatchNoteEvent(uint8_t inputDevice, uint8_t channel, bool isNoteOn, uint
       (matchedLooperRoute || (!matchedAny && !looperSettings.loopUnroutedOff))) {
     looperCapture((uint16_t)((inputDevice << 8) | (inputDevice == DEV_HOST ? currentHostPort : 0)),
                   (isNoteOn ? 0x90 : 0x80) | channel, rawNote, isNoteOn ? velocity : 0);
+  }
+  // Recording what goes out, a note no route matched went out by the Main Mode above, which the looper never heard: with no
+  // routes it waited armed forever. Loop Unrouted Channels records it on the ports the mode sent it to.
+  if (!looperEmitting && looperRecordsOutputs() && !matchedAny && !looperSettings.loopUnroutedOff && !noteOffSwallowed) {
+    const uint16_t mask = modeDefaultPorts(inputDevice);
+    if (mask) looperCapture(mask, (isNoteOn ? 0x90 : 0x80) | channel, rawNote, isNoteOn ? velocity : 0);
   }
 }
 
@@ -8441,6 +8475,7 @@ void loop() {
 #ifdef FW_REFACE
   refaceServiceHotkeys();
   refaceLooperStatus(looperState(), looper.overdubbing(), looper.paused(), refaceLoopBars());
+  refaceMainStatus(globalSettings.bpm ? globalSettings.bpm : 120, globalSettings.buttonAction);
 #endif
   servicePresets(); // after every input of this pass, before anything that reads the routes
   servicePresetImage();

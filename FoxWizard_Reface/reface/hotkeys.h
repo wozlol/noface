@@ -35,14 +35,14 @@ static const RefaceHotkey REFACE_HOTKEYS[37] = {
   {HK_BLUETOOTH, 0, 0, "Bluetooth"},                                // B2
   // C3 octave: Stutter while held
   {HK_MAIN, REFACE_ACT_STUTTER_LENGTH, 5, "Stutter 4 Bars"},        // C3
-  {HK_NONE, 0, 0, nullptr},                                         // C#3
+  {HK_MAIN, REFACE_ACT_BPM, 0, "BPM Down"},    // C#3
   {HK_MAIN, REFACE_ACT_STUTTER_LENGTH, 4, "Stutter 2 Bars"},        // D3
-  {HK_NONE, 0, 0, nullptr},                                         // D#3
+  {HK_MAIN, REFACE_ACT_BPM, 1, "BPM Up"},      // D#3
   {HK_MAIN, REFACE_ACT_STUTTER_LENGTH, 3, "Stutter 1 Bar"},         // E3
   {HK_MAIN, REFACE_ACT_STUTTER_LENGTH, 2, "Stutter 1/2 Bar"},       // F3
-  {HK_NONE, 0, 0, nullptr},                                         // F#3
+  {HK_MAIN, REFACE_ACT_BARS, 0, "Bars Down"},  // F#3
   {HK_MAIN, REFACE_ACT_STUTTER_LENGTH, 1, "Stutter 1/4 Bar"},       // G3
-  {HK_NONE, 0, 0, nullptr},                                         // G#3
+  {HK_MAIN, REFACE_ACT_BARS, 1, "Bars Up"},    // G#3
   {HK_MAIN, REFACE_ACT_STUTTER_LENGTH, 0, "Stutter 1/8 Bar"},       // A3
   {HK_NONE, 0, 0, nullptr},                                         // A#3
   {HK_NONE, 0, 0, nullptr},                                         // B3
@@ -65,11 +65,11 @@ static const RefaceHotkey REFACE_HOTKEYS[37] = {
 // The Guide while Shift is on, one page per octave, C5 steps through them. Each page lists its keys in order from its first key.
 static const char *const REFACE_GUIDE[3][3] = {
   {"C2 Oct- Ch- Oct+ Ch+", "Panic Spare Stick Echo", "Arp- Tap Arp+ BT"},
-  {"C3 white keys, Stutter:", "4Bar 2Bar 1Bar", "1/2 1/4 1/8"},
+  {"C3 St4 Bpm- St2 Bpm+", "St1 St1/2 Bar- St1/4", "Bar+ St1/8"},
   {"C4 white keys, Looper:", "Play Stop Undo Redo", "Half Dbl NoteDel Guide"},
 };
 
-enum : uint8_t { SPARE_LOOPER = 0, SPARE_PANIC, SPARE_SUSTAIN, SPARE_COUNT };
-static const char *const REFACE_SPARE_NAMES[SPARE_COUNT] = {"Looper", "Panic", "Sustain"};
+enum : uint8_t { SPARE_LOOPER = 0, SPARE_SUSTAIN, SPARE_SUSTAIN_TOGGLE, SPARE_COUNT };
+static const char *const REFACE_SPARE_NAMES[SPARE_COUNT] = {"Looper", "Sustain", "Sustain Toggle"};
 enum : uint8_t { STICK_CC11 = 0, STICK_CC7, STICK_COUNT };
 static const char *const REFACE_STICK_NAMES[STICK_COUNT] = {"CC11 Exp", "CC7 Vol"};

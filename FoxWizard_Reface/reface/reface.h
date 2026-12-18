@@ -30,6 +30,7 @@ void refaceKeybedFactoryReset();    // the Spare button back to Looper
 enum : uint8_t {
   REFACE_ACT_LOOPER = 11, REFACE_ACT_TAP_TEMPO = 12, REFACE_ACT_LIVE_CHANNEL_STEP = 13, REFACE_ACT_ARP_DIV_STEP = 14,
   REFACE_ACT_STUTTER_LENGTH = 15, REFACE_ACT_ECHO_TOGGLE = 17, REFACE_ACT_PANIC = 22,
+  REFACE_ACT_BPM = 200, REFACE_ACT_BARS = 201, // the keyboard's own: a 0 down, 1 up
 };
 enum : uint8_t {
   REFACE_LOOP_BUTTON = 0, REFACE_LOOP_PLAY_ARM_REC = 1, REFACE_LOOP_STOP_CLEAR_UNDO = 2, REFACE_LOOP_UN_OVERDUB = 10,
@@ -38,6 +39,8 @@ enum : uint8_t {
 bool refaceHotkeyPop(uint8_t &type, uint8_t &a, bool &down); // main loop: the next Shift + key action, false when none
 void refaceLedWrite(uint8_t pin, uint8_t level);                 // the main brain's analogWrite to a light, shown on the screen
 void refaceLooperStatus(uint8_t state, bool overdub, bool paused, uint8_t bars); // main loop, every pass. bars 0 is Free
+void refaceMainStatus(uint16_t bpm, uint8_t buttonAction);       // main loop, every pass
+void refaceShowLiveChannel(int8_t channel);                      // after Live Ch: -2 no route, -1 the route's own, 0-15
 
 // What the OLED shows, written by the keybed task.
 enum : uint8_t { SHIFT_OFF = 0, SHIFT_HELD, SHIFT_LOCKED };
@@ -58,9 +61,13 @@ struct RefacePanel {
   volatile bool loopOverdub, loopPaused;
   volatile uint8_t loopBars;    // the loop's length, or the next take's with no loop. 0 Free
   volatile uint8_t stickWhat;   // STICK_SHOW_*, what the stick sent last
+  volatile uint16_t bpm;
+  volatile uint8_t fwAction;    // the main brain's Button Action, BTN_*
+  volatile int8_t liveChannel;  // as refaceShowLiveChannel gives it
+  volatile bool sustainOn;      // the Spare button's Sustain Toggle is down
   volatile int16_t stickValue;
   volatile uint8_t guidePage;   // 0-2, the Guide page shown while Shift is on
 };
-constexpr uint8_t REFACE_SHOW_FW = 40, REFACE_SHOW_SPARE = 41, REFACE_SHOW_STICK = 42; // lastKey values past the 37 keys
+constexpr uint8_t REFACE_SHOW_FW = 40, REFACE_SHOW_SPARE = 41, REFACE_SHOW_STICK = 42, REFACE_SHOW_LIVE_CH = 43; // lastKey values past the 37 keys
 enum : uint8_t { STICK_SHOW_MOD = 0, STICK_SHOW_EXP, STICK_SHOW_VOL, STICK_SHOW_BEND };
 extern RefacePanel refacePanel;
