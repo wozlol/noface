@@ -44,7 +44,7 @@ class SerialPIO {
   bool host_;
 };
 
-// TRS/DIN: input is the keybed, output is DIN MIDI OUT on GPIO43.
+// TRS/DIN: input is the keybed, output is DIN MIDI OUT on GPIO44.
 class RefaceDin {
  public:
   void setTX(int) {}

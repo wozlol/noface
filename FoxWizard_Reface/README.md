@@ -11,7 +11,7 @@ The FoxWizard router, Bluetooth side and a 4 channel sound engine on one ESP32-S
 | Link to the Bluetooth side | in-memory rings (`reface/reface_pipe.h`) |
 | USB Host side | `reface/sound.cpp`: reports Sound 1 to Sound 4 on USB Host 1-4 and plays them with AMY |
 | TRS/DIN In | the keybed, channel 1, notes C2 to C5 |
-| TRS/DIN Out | DIN MIDI OUT on GPIO43 |
+| TRS/DIN Out | DIN MIDI OUT on RX (GPIO 44) |
 | USB Device | the USB port while USB Port is Device |
 | Bluetooth-side USB port, 2 USB devices | the same USB port while USB Port is Host |
 | Front button | the FW button cell in the keybed matrix |
@@ -70,7 +70,7 @@ Spec and SysEx: `SOUND_PROTOCOL.md`. Patchling shows the Sound row only for a un
 | Shift | 3 | held: Shift. Two taps: Shift locked until the next press |
 | Spare | 8 | Looper (one-button looper), Panic or Sustain (CC64 on channel 1). Shift + F2 steps through them, saved |
 
-Each button: one leg to board pin 38, the other to a 1N4148's black band, its plain end to the sense pin. OLED: SSD1306 128x32, SDA to RX (GPIO 44), SCL to 21 (GPIO 21), 3V3. DIN MIDI OUT is on TX (GPIO 43). Battery: NiMH cells straight to 14 (GPIO 14), shown as a percent on the screen. DAC (`REFACE_DAC` 0 until fitted, pins untouched): BCK 45, LRCK 48, DIN 47.
+Each button: one leg to board pin 38, the other to a 1N4148's black band, its plain end to the sense pin. OLED: SSD1306 128x32, SDA to TX (GPIO 43), SCL to 21 (GPIO 21), 3V3. DIN MIDI OUT is on RX (GPIO 44), quiet at power on. Battery: NiMH cells straight to 14 (GPIO 14), shown as a percent on the screen. DAC (`REFACE_DAC` 0 until fitted, pins untouched): BCK 45, LRCK 48, DIN 47.
 
 ## Shift + Key
 

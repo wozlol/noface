@@ -30,7 +30,7 @@ constexpr int REFACE_BAT_CELLS = 2;         // NiMH AA cells in series
 constexpr int REFACE_BAT_NONE_MV = 1500;    // below this no battery is seen and the screen shows --
 
 // ---- OLED, 0.91" SSD1306 128x32 on I2C ---------------------------------------------------------------------------------------
-constexpr int REFACE_OLED_SDA_PIN = 44;
+constexpr int REFACE_OLED_SDA_PIN = 43; // TX: the chip's power-on text lands here, the screen ignores it
 constexpr int REFACE_OLED_SCL_PIN = 21;
 
 // ---- Joystick and pots. 0 leaves one out: a floating ADC pin would send a stream of changes ------------------------------------
@@ -50,8 +50,9 @@ constexpr int REFACE_JOY_Y_PIN = 13;    // pitch bend, down raises the pitch
 constexpr bool REFACE_JOY_Y_INVERT = false;
 constexpr int REFACE_VEL_POT_PIN = 10;  // all the way down leaves velocity alone, all the way up plays every key at 127
 
-// ---- DIN MIDI OUT (shares GPIO43 with the COM port's TX) -------------------------------------------------------------------
-constexpr int REFACE_DIN_TX_PIN = 43;
+// ---- DIN MIDI OUT on RX (GPIO44). It idles high from power on, so a synth hears nothing until real MIDI. TX (GPIO43) would
+// carry the chip's power-on text to the synth as junk bytes ------------------------------------------------------------------
+constexpr int REFACE_DIN_TX_PIN = 44;
 
 // ---- PCM5102A I2S DAC, SCK tied to GND on the module. Off until fitted: the pins stay untouched and the sound engine runs silent.
 // LRCK goes on 48 again (11 is the CC7 ceiling pot).
