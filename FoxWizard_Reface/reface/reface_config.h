@@ -45,7 +45,8 @@ constexpr int REFACE_OLED_SCL_PIN = 21;
 #ifndef REFACE_CEILING_POT
 #define REFACE_CEILING_POT 1
 #endif
-constexpr int REFACE_JOY_X_PIN = 12;    // right half CC1 (mod). Left half CC11 (127 at center down to 0), or CC7 from the ceiling down
+constexpr int REFACE_JOY_X_PIN = 12;    // one half CC1 (mod). The other CC11 (127 at center down to 0), or CC7 from the ceiling down
+constexpr bool REFACE_JOY_X_INVERT = true; // mirrors the X axis: true puts mod on the left as this stick is fitted
 constexpr int REFACE_CEILING_POT_PIN = 11; // CC7 at the stick's center when Stick Left is CC7
 constexpr int REFACE_JOY_Y_PIN = 13;    // pitch bend, down raises the pitch
 constexpr bool REFACE_JOY_Y_INVERT = false;

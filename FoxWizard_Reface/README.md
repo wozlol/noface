@@ -82,7 +82,7 @@ Each button: one leg to board pin 38, the other to a 1N4148's black band, its pl
 | D#2 | Live Ch Up | F3 | Stutter 1/2 Bar |
 | E2 | Panic | G3 | Stutter 1/4 Bar |
 | F2 | Spare Button job | A3 | Stutter 1/8 Bar |
-| F#2 | Stick Left: CC11 or CC7 (center is the ceiling pot) | | |
+| F#2 | Stick Right: CC11 or CC7 (center is the ceiling pot), the side opposite mod | | |
 | G2 | Echo On/Off | C4 | Looper Play/Arm/Rec |
 | G#2 | Arp Slower | D4 | Looper Stop/Clear/Undo |
 | A2 | Tap Tempo | E4 | Layer Undo |

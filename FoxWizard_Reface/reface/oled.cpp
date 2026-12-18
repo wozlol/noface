@@ -41,7 +41,7 @@ void draw() {
       oled.drawStr(0, 28, line);
     } else if (h.kind == HK_STICK_LEFT) {
       char line[24];
-      snprintf(line, sizeof(line), "Stick Left: %s", REFACE_STICK_NAMES[refacePanel.stickLeft % STICK_COUNT]);
+      snprintf(line, sizeof(line), "Stick Right: %s", REFACE_STICK_NAMES[refacePanel.stickLeft % STICK_COUNT]);
       oled.drawStr(0, 28, line);
     } else {
       oled.drawStr(0, 28, h.name);

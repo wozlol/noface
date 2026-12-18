@@ -198,14 +198,16 @@ int joyCenterX = 2048, joyCenterY = 2048;
 int lastModCc = -1, lastExprCc = -1, lastVolCc = -1, lastBend = -1;
 
 void serviceJoystick() {
-  const int x = analogRead(REFACE_JOY_X_PIN);
+  const int rawX = analogRead(REFACE_JOY_X_PIN);
   const int y = analogRead(REFACE_JOY_Y_PIN);
-  refacePanel.joyX = (uint16_t)x;
+  refacePanel.joyX = (uint16_t)rawX;
   refacePanel.joyY = (uint16_t)y;
   const int dead = 80;
-  int mod = 0, expr = 127;
-  if (x > joyCenterX + dead) mod = (x - joyCenterX - dead) * 127 / max(1, 4095 - joyCenterX - dead);
-  if (x < joyCenterX - dead) expr = 127 - (joyCenterX - dead - x) * 127 / max(1, joyCenterX - dead);
+  // How far past the dead zone each way, 0-127, from the raw ends. Mirroring swaps the two sides, so both still reach full.
+  const int high = rawX > joyCenterX + dead ? (rawX - joyCenterX - dead) * 127 / max(1, 4095 - joyCenterX - dead) : 0;
+  const int low = rawX < joyCenterX - dead ? (joyCenterX - dead - rawX) * 127 / max(1, joyCenterX - dead) : 0;
+  int mod = REFACE_JOY_X_INVERT ? low : high;
+  int expr = 127 - (REFACE_JOY_X_INVERT ? high : low);
   mod = constrain(mod, 0, 127);
   expr = constrain(expr, 0, 127);
   int dy = y - joyCenterY;

@@ -26,7 +26,7 @@ static const RefaceHotkey REFACE_HOTKEYS[37] = {
   {HK_MAIN, REFACE_ACT_LIVE_CHANNEL_STEP, 1, "Live Ch Up"},         // D#2
   {HK_MAIN, REFACE_ACT_PANIC, 0, "Panic"},                          // E2
   {HK_SPARE_NEXT, 0, 0, "Spare Button"},                            // F2
-  {HK_STICK_LEFT, 0, 0, "Stick Left"},                              // F#2
+  {HK_STICK_LEFT, 0, 0, "Stick Right"},                             // F#2
   {HK_MAIN, REFACE_ACT_ECHO_TOGGLE, 0, "Echo On/Off"},              // G2
   {HK_MAIN, REFACE_ACT_ARP_DIV_STEP, 0, "Arp Slower"},              // G#2
   {HK_MAIN, REFACE_ACT_TAP_TEMPO, 0, "Tap Tempo"},                  // A2
