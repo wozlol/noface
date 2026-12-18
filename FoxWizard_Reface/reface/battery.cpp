@@ -1,5 +1,5 @@
-// The board's RGB light shows the battery, like CassiopeiaESP's: green, yellow under 40%, red under 15%, at a third of full
-// brightness. NiMH AA cells straight to the sense pin, no divider: 2 cells top out near 2.9 V, under the ADC's 3.1 V.
+// The battery level for the screen. NiMH AA cells straight to the sense pin, no divider: 2 cells top out near 2.9 V, under the
+// ADC's 3.1 V.
 
 #include <Arduino.h>
 
@@ -33,20 +33,4 @@ bool refaceBattery(int &mv, int &percent) {
   mv = v;
   percent = percentFromCellMv(v / REFACE_BAT_CELLS);
   return true;
-}
-
-// Called by the OLED task every 20 ms. The keybed task reads the battery every 10 s. The light is written only when its colour changes.
-void refaceBatteryService() {
-  int mv, pct;
-  uint8_t r = 0, g = 0;
-  if (refaceBattery(mv, pct)) {
-    const uint8_t level = REFACE_LED_LEVEL;
-    if (pct >= 40) g = level;
-    else if (pct >= 15) { r = level; g = (uint8_t)(level * 0.55f); }
-    else r = level;
-  }
-  const uint32_t rgb = ((uint32_t)r << 16) | ((uint32_t)g << 8);
-  if (rgb == shownRgb) return;
-  shownRgb = rgb;
-  rgbLedWrite(REFACE_LED_PIN, r, g, 0);
 }

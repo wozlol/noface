@@ -355,7 +355,8 @@ void refaceKeybedStart() {
     for (int mk = 0; mk < 12; mk++) restingMap[bk][mk] = readContact(mk);
   }
   strobeIdle();
-  for (int mk = 0; mk < 12; mk++) cellResting[mk] = restingMap[0][mk];
+  // A panel button rests open, whatever it was doing at power on, so one held while starting never reads backwards.
+  for (int mk = 0; mk < 12; mk++) cellResting[mk] = false;
 #if REFACE_JOYSTICK
   analogReadResolution(12);
   joyCenterX = analogRead(REFACE_JOY_X_PIN);

@@ -16,7 +16,7 @@ The FoxWizard router, Bluetooth side and a 4 channel sound engine on one ESP32-S
 | Bluetooth-side USB port, 2 USB devices | the same USB port while USB Port is Host |
 | Front button | the FW button cell in the keybed matrix |
 | Bluetooth button | Shift + B2 |
-| Activity lights, Bluetooth light | none. A 0.91" OLED shows Shift, the octave, the Spare button's job and each Shift + key |
+| Activity lights, Bluetooth light | none. A 0.91" OLED shows Shift, the octave, the Spare button's job, the battery and each Shift + key |
 
 ## Behavior That Differs From A Hella
 
@@ -35,7 +35,7 @@ The FoxWizard router, Bluetooth side and a 4 channel sound engine on one ESP32-S
 |---|---|---|---|
 | loopTask | 1 | 1 | main brain `setup()` and `loop()`, watched by the task watchdog at 4 s |
 | keybed | 1 | 2 | scan, about 0.45 ms, then sleeps 1 ms |
-| oled | 0 | 1 | redraws on a change, saves the Spare button's job, battery light every 10 s |
+| oled | 0 | 1 | redraws on a change, saves the Spare button's job |
 | bt | 0 | 5 | Bluetooth side `setup()` and `loop()` |
 | sound | 0 | 4 | link to the main brain, AMY render, I2S write, sample loads |
 
@@ -70,7 +70,7 @@ Spec and SysEx: `SOUND_PROTOCOL.md`. Patchling shows the Sound row only for a un
 | Shift | 3 | held: Shift. Two taps: Shift locked until the next press |
 | Spare | 8 | Looper (one-button looper), Panic or Sustain (CC64 on channel 1). Shift + F2 steps through them, saved |
 
-Each button: one leg to board pin 38, the other to a 1N4148's black band, its plain end to the sense pin. OLED: SSD1306 128x32, SDA to RX (GPIO 44), SCL to 21 (GPIO 21), 3V3. DIN MIDI OUT is on TX (GPIO 43). Battery light: the board RGB light on 48 (GPIO 48), green, yellow under 40%, red under 15%, a third of full brightness, from NiMH cells straight to 14 (GPIO 14). DAC (`REFACE_DAC` 0 until fitted, pins untouched): BCK 45, DIN 47, LRCK to pick.
+Each button: one leg to board pin 38, the other to a 1N4148's black band, its plain end to the sense pin. OLED: SSD1306 128x32, SDA to RX (GPIO 44), SCL to 21 (GPIO 21), 3V3. DIN MIDI OUT is on TX (GPIO 43). Battery: NiMH cells straight to 14 (GPIO 14), shown as a percent on the screen. DAC (`REFACE_DAC` 0 until fitted, pins untouched): BCK 45, LRCK 48, DIN 47.
 
 ## Shift + Key
 

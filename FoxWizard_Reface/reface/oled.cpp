@@ -53,7 +53,10 @@ void draw() {
     char line[24];
     snprintf(line, sizeof(line), "Spare: %s", REFACE_SPARE_NAMES[p.spare % SPARE_COUNT]);
     oled.drawStr(0, 20, line);
-    oled.drawStr(0, 31, "Shift x2 Locks");
+    int mv, pct;
+    if (refaceBattery(mv, pct)) snprintf(line, sizeof(line), "Battery %d%%", pct);
+    else snprintf(line, sizeof(line), "Battery --");
+    oled.drawStr(0, 31, line);
   }
   oled.sendBuffer();
 }
@@ -79,6 +82,7 @@ uint8_t findScreen() {
 void oledTask(void *) {
   Wire.begin(REFACE_OLED_SDA_PIN, REFACE_OLED_SCL_PIN, 400000);
   uint32_t shownChanges = 0xFFFFFFFF, shownAt = 0, lookedAt = 0;
+  int shownPct = -2;
   bool nameUp = false;
   for (;;) {
     const uint32_t now = millis();
@@ -103,7 +107,12 @@ void oledTask(void *) {
       if (refacePanel.oledAddress) draw();
     }
     if (refacePanel.spareDirty && now - shownAt > 1000) saveSpare(); // a burst of presses saves once
-    refaceBatteryService();
+    int mv, pct = -1;
+    if (!refaceBattery(mv, pct)) pct = -1;
+    if (pct != shownPct) { // the battery line follows the reading
+      shownPct = pct;
+      shownChanges = changes - 1;
+    }
     vTaskDelay(pdMS_TO_TICKS(20));
   }
 }

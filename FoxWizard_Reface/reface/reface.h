@@ -22,7 +22,6 @@ int refaceKeybedAvailable();
 void refaceSoundStart();
 void refaceBtStart();
 void refaceOledStart();
-void refaceBatteryService();        // the battery light, from the OLED task
 bool refaceBattery(int &mv, int &percent); // false when no battery is seen
 void refaceBatterySample();         // from the keybed task, the one task that reads the ADC
 void refaceKeybedFactoryReset();    // the Spare button back to Looper
