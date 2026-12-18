@@ -6065,6 +6065,11 @@ void processIncomingEvent(uint8_t inputDevice, uint8_t statusHi, uint8_t channel
       (matchedLooperRoute || (!matchedAny && !looperSettings.loopUnroutedOff))) {
     looperCaptureCc((uint16_t)((inputDevice << 8) | (inputDevice == DEV_HOST ? currentHostPort : 0)), channel, number, data2);
   }
+  // An unrouted CC on the output side, the same rule as unrouted notes (see dispatchNoteEvent).
+  if (kind == MK_CC && !looperEmitting && looperRecordsOutputs() && !matchedAny && !looperSettings.loopUnroutedOff) {
+    const uint16_t mask = modeDefaultPorts(inputDevice);
+    if (mask) looperCaptureCc(mask, channel, number, data2);
+  }
 }
 
 // Shared by Sysex, System Common, and System Realtime — none of them are channel-addressed, so
