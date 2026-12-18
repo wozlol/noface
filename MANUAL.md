@@ -1,5 +1,12 @@
 # FoxWizard Mini MIDI Multitool, User Manual
 
+## Quick Start
+
+1. Plug the FoxWizard's USB-C Device port into your computer, phone or tablet.
+2. Open Patchling at [woz.lol/fox](https://woz.lol/fox) in Chrome or another Chromium-based browser (Edge, Brave, Opera). On iPhone and iPad no browser has Web MIDI, the feature Patchling uses to talk to the FoxWizard, so you need a Web MIDI browser app. See [Patchling on iPhone, iPad and Android](https://woz.lol/patchling-iphone-ipad-android/).
+3. Allow MIDI access when the browser asks.
+4. Patchling connects by itself and shows Connected with the firmware version.
+
 ## Overview
 
 USB-C to TRS MIDI adapter and router. Onboard memory for 16 switchable presets, with up to 60 programmable routes each, live performance features (Arp, Scale, Auto Chord, Echo, Stutter, Looper, Launchpad, Per-Note Parameter Lock), all handled live over MIDI via a web app called Patchling.
@@ -29,7 +36,7 @@ Find your edition here. Everything in this manual applies to both editions unles
 | Edition | What it is |
 |---|---|
 | FoxWizard OG MkII | USB-C, one MIDI in and one MIDI out. Each has three ways to plug in: a 3.5mm TRS-A jack, a 3.5mm TRS-B jack and a Half-DIN port for classic DIN. |
-| Hella | The OG MkII plus a left USB port that switches between Host and Device, a right USB Host port, and Bluetooth MIDI. |
+| Hella | The OG MkII plus a left USB port that switches between Host and Device, a right USB Host port, and Bluetooth MIDI. Hosts up to 9 USB MIDI devices, if compatible, using 3 compatible hubs and enough power. Hosts up to 2 Bluetooth MIDI devices, and appears as a Bluetooth device. |
 
 **Hella Low Power Mode.** When Bluetooth is turned off and nothing is in use on the left USB port, that whole side of the Hella goes to sleep and uses about 80% less power. Plugging something into the left USB port wakes it, and it works a second or two later. Turning Bluetooth back on with the Bluetooth button or in Patchling wakes it too.
 
@@ -58,7 +65,7 @@ The Hella has Bluetooth MIDI. It hosts up to 2 Bluetooth devices and can also sh
 
 Patchling's Bluetooth row also has a **Bluetooth Radio** setting, On or Off. Off turns Bluetooth off completely: nothing connects and phones cannot see the FoxWizard. Bluetooth restarts when you change it. The Bluetooth button does the same, see below. See Hella Low Power Mode under Editions.
 
-The Bluetooth button (the small one marked BOOT) adds and forgets Bluetooth devices, and Patchling's Bluetooth row adds them with **Add Bluetooth Device**. There is nothing to choose between host and device, the other equipment decides which role the FoxWizard takes.
+The Bluetooth button adds and forgets Bluetooth devices, and Patchling's Bluetooth row adds them with **Add Bluetooth Device**. There is nothing to choose between host and device, the other equipment decides which role the FoxWizard takes.
 
 | What you do | What happens |
 |---|---|
@@ -486,20 +493,59 @@ A Hella updates everything from the same yellow badge. One click on **Update Now
 
 ### Going back to the earlier firmware
 
-If the newest firmware gives you trouble, click the green badge, then **Go Back to** the earlier version. A Hella's Bluetooth and USB Host parts go back with it when the earlier release had its own for them. The earlier firmware may not read settings and presets saved by the newer one, so use Presets, Download All first to keep a copy. Patchling then offers the newest firmware again. The page [woz.lol/foxwizard-midi-multitool-firmware](https://woz.lol/foxwizard-midi-multitool-firmware/) keeps the earlier release too, along with separate files and steps for updating a Hella's USB Host port and Bluetooth by hand.
+If the newest firmware gives you trouble, click the green badge, then **Go Back to** the earlier version. A Hella's Bluetooth and USB Host parts go back with it when the earlier release had its own for them. The earlier firmware may not read settings and presets saved by the newer one, so use Presets, Download All first to keep a copy. Patchling then offers the newest firmware again. The page [woz.lol/foxwizard-midi-multitool-firmware](https://woz.lol/foxwizard-midi-multitool-firmware/) keeps the earlier release too. See Updating by Hand.
 
-### Firmware 1.0 (once, by hand)
+### Updating by Hand
 
-1. Download the `.uf2` firmware file from [woz.lol/foxwizard-midi-multitool-firmware](https://woz.lol/foxwizard-midi-multitool-firmware/).
-2. Unplug the board from USB.
-3. Short the two `FIRMWARE` pads together.
-4. While still shorted, plug the board into your computer via USB-C.
-5. A drive named `RPI-RP2` appears.
-6. Release the short.
-7. Drag the `.uf2` file onto the `RPI-RP2` drive.
-8. The board reboots automatically once the copy finishes.
+Patchling normally does every update. These steps recover a part that will not take one, for example after an update was interrupted, and update a FoxWizard on firmware 1.0. The files are on [woz.lol/foxwizard-midi-multitool-firmware](https://woz.lol/foxwizard-midi-multitool-firmware/), and the number in each file name is its version.
 
-The same steps recover a board from any firmware.
+#### Opening the Case
+
+1. Unplug every cable from the FoxWizard.
+2. Slide a guitar pick between the case halves on one long side, then the other, until the case pops apart.
+3. Lift the top half slowly. Wires run from the board to the DIN ports, so never pull the halves apart quickly or far.
+4. To close it, line up the halves and press them together, with no wire caught between them.
+
+#### FoxWizard, Every Edition
+
+File: `foxwizard-firmware-X.Y.uf2`.
+
+1. Open the case.
+2. Short the two `FIRMWARE` pads together on the bottom left of the board, with tweezers or a paperclip.
+3. While still shorted, plug the FoxWizard's USB-C Device port into your computer.
+4. A drive named `RPI-RP2` appears. Remove the short.
+5. Drag the `.uf2` file onto the `RPI-RP2` drive. The FoxWizard restarts by itself when the copy finishes.
+
+#### USB Host Side, Hella Only
+
+File: `foxwizard-host-N.uf2`.
+
+1. Open the case.
+2. Hold the `BOOT` button on the USB Host side, the small board behind the right USB port, and plug the right USB port into your computer. Let go of the button.
+3. A drive named `RPI-RP2` appears. Drag the `.uf2` file onto it. The USB Host side restarts by itself when the copy finishes.
+
+#### Bluetooth Side, Hella Only
+
+File: `foxwizard-bluetooth-N-full.bin`. The case stays closed.
+
+1. Unplug the FoxWizard.
+2. Hold the Bluetooth button and plug the left USB port into your computer. Let go of the button. It shows up as a serial port, not a MIDI port.
+3. In Chrome or Edge, open [espressif.github.io/esptool-js](https://espressif.github.io/esptool-js/) and click Connect. Pick the port that appears.
+4. Set the flash address to `0x0`, choose the `.bin` file and click Program. It takes about a minute.
+5. When it says it is done, unplug it and plug it in again.
+
+The file is the whole flash, so it also repairs a Bluetooth side that does not start at all.
+
+## Technical Documents
+
+These documents are for people who want to build a FoxWizard, change its firmware or write their own software for it. Setting up and playing a FoxWizard needs none of them. Click a name to open it.
+
+- **[README](https://github.com/wozlol/Foxwizard/blob/main/README.md)**: what the project is, the editions and the three firmwares.
+- **[Hardware](https://github.com/wozlol/Foxwizard/blob/main/HARDWARE.md)**: wiring, pins, flashing and recovery.
+- **[SysEx Protocol](https://github.com/wozlol/Foxwizard/blob/main/SYSEX_PROTOCOL.md)**: the messages Patchling and the FoxWizard send each other.
+- **[Preset File Format](https://woz.lol/fox/PRESET_XML.md)**: everything in a preset XML file, for writing one by hand or with an AI assistant.
+- **[Diagnostics](https://github.com/wozlol/Foxwizard/blob/main/DIAGNOSTICS.md)**: how to see what the FoxWizard is doing and how much room it has left, from a Mac.
+- **[MIDI 2.0 Plan](https://github.com/wozlol/Foxwizard/blob/main/MIDI_2_PLAN.md)**: what is done and what comes next for MIDI 2.0.
 
 ## Troubleshooting
 
@@ -515,17 +561,16 @@ A Bluetooth instrument usually stays connected to one phone or computer at a tim
 
 The FoxWizard stays connected to one phone or computer at a time. Another phone or computer, even one in another room, may already be connected to it. Look at every phone and computer you own and tell each one to Forget the FoxWizard in its Bluetooth settings. Then connect the one you want.
 
+If it shows as connected in the phone's Bluetooth settings but the app does not see it, tap FoxWizard in those settings and select Forget This Device. Then close the app and connect again from inside the app.
+
+### Patchling Does Not Connect on iPhone or iPad
+
+Safari and the other iPhone and iPad browsers cannot talk to MIDI devices. Open Patchling in a Web MIDI browser app, see [Patchling on iPhone, iPad and Android](https://woz.lol/patchling-iphone-ipad-android/).
+
 ### A USB device does not work on a USB Host port
 
 The FoxWizard may not be getting enough power. A computer or a phone may not give it enough. Plug it into a USB power adapter for the wall, or a battery pack, that is rated for more mA (milliamps). The mA number is printed on the adapter or battery, and a bigger number can supply more power.
 
-## Technical Documents
+### DIN Port Not Working
 
-These documents are for people who want to build a FoxWizard, change its firmware or write their own software for it. Setting up and playing a FoxWizard needs none of them. Click a name to open it.
-
-- **[README](https://github.com/wozlol/Foxwizard/blob/main/README.md)**: what the project is, the editions and the three firmwares.
-- **[Hardware](https://github.com/wozlol/Foxwizard/blob/main/HARDWARE.md)**: wiring, pins, flashing and recovery.
-- **[SysEx Protocol](https://github.com/wozlol/Foxwizard/blob/main/SYSEX_PROTOCOL.md)**: the messages Patchling and the FoxWizard send each other.
-- **[Preset File Format](https://woz.lol/fox/PRESET_XML.md)**: everything in a preset XML file, for writing one by hand or with an AI assistant.
-- **[Diagnostics](https://github.com/wozlol/Foxwizard/blob/main/DIAGNOSTICS.md)**: how to see what the FoxWizard is doing and how much room it has left, from a Mac.
-- **[MIDI 2.0 Plan](https://github.com/wozlol/Foxwizard/blob/main/MIDI_2_PLAN.md)**: what is done and what comes next for MIDI 2.0.
+The plug may be rotated wrong. Rotate it so its notch faces away from the FoxWizard.
