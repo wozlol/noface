@@ -35,6 +35,13 @@ void lastName(char *out, size_t n) {
   out[0] = 0;
   if (k == 0xFF || millis() - refacePanel.lastAtMs >= LAST_SHOWN_MS) return;
   if (k == REFACE_SHOW_FW) { snprintf(out, n, "FW Button"); return; }
+  if (k == REFACE_SHOW_STICK) {
+    static const char *const WHAT[4] = {"CC1 Mod", "CC11 Exp", "CC7 Vol", "Bend"};
+    const uint8_t w = refacePanel.stickWhat & 3;
+    if (w == STICK_SHOW_BEND) snprintf(out, n, "Bend %+d", (int)refacePanel.stickValue);
+    else snprintf(out, n, "%s %d", WHAT[w], (int)refacePanel.stickValue);
+    return;
+  }
   if (k == REFACE_SHOW_SPARE) {
     static const char *const JOBS[SPARE_COUNT] = {"Looper Button", "Panic", "Sustain"};
     snprintf(out, n, "%s", JOBS[refacePanel.spare % SPARE_COUNT]);
@@ -73,7 +80,7 @@ void draw() {
     if (name[0]) oled.drawStr(0, 30, name);
   } else {
     oled.setFont(u8g2_font_6x10_tf);
-    oled.drawStr(0, 7, refacePanel.shift == SHIFT_LOCKED ? "Shift Locked" : "Shift");
+    oled.drawStr(0, 7, refacePanel.shift == SHIFT_LOCKED ? "ShiftLocked" : "Shift");
     snprintf(line, sizeof(line), "Guide %d/3", refacePanel.guidePage + 1);
     oled.drawStr(128 - oled.getStrWidth(line), 7, line);
     if (name[0]) {

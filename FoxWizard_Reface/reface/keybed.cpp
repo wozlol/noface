@@ -13,7 +13,7 @@
 #include "reface_pipe.h"
 #include "hotkeys.h"
 
-RefacePanel refacePanel = {0, SPARE_LOOPER, SHIFT_OFF, 0xFF, 0, 0, false, STICK_CC11, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0, false, false, 0, 0};
+RefacePanel refacePanel = {0, SPARE_LOOPER, SHIFT_OFF, 0xFF, 0, 0, false, STICK_CC11, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0, false, false, 0, 0, 0, 0};
 
 namespace {
 
@@ -207,6 +207,17 @@ bool isCell(int mk) {
 int joyCenterX = 2048, joyCenterY = 2048;
 int lastModCc = -1, lastExprCc = -1, lastVolCc = -1, lastBend = -1;
 
+// What the stick sends, on the screen for 2 s after it last moved. Not at power on, when every value goes out once.
+bool stickPrimed = false;
+void showStick(uint8_t what, int value) {
+  if (!stickPrimed) return;
+  refacePanel.stickWhat = what;
+  refacePanel.stickValue = (int16_t)value;
+  refacePanel.lastKey = REFACE_SHOW_STICK;
+  refacePanel.lastAtMs = millis();
+  panelChanged();
+}
+
 void serviceJoystick() {
   const int rawX = analogRead(REFACE_JOY_X_PIN);
   const int y = analogRead(REFACE_JOY_Y_PIN);
@@ -229,6 +240,7 @@ void serviceJoystick() {
   bend = constrain(bend, 0, 16383);
   if (mod != lastModCc) {
     lastModCc = mod;
+    showStick(STICK_SHOW_MOD, mod);
     const uint8_t m[3] = {(uint8_t)(0xB0 | REFACE_KEY_CHANNEL), 1, (uint8_t)mod};
     sendBytes(m, 3);
   }
@@ -242,6 +254,7 @@ void serviceJoystick() {
     const int vol = expr * ceiling / 127;
     if (lastVolCc < 0 || (vol != lastVolCc && (abs(vol - lastVolCc) >= 2 || vol == 0 || vol == ceiling))) {
       lastVolCc = vol;
+      showStick(STICK_SHOW_VOL, vol);
       const uint8_t m[3] = {(uint8_t)(0xB0 | REFACE_KEY_CHANNEL), 7, (uint8_t)vol};
       sendBytes(m, 3);
     }
@@ -249,6 +262,7 @@ void serviceJoystick() {
   } else {
     if (expr != lastExprCc) {
       lastExprCc = expr;
+      showStick(STICK_SHOW_EXP, expr);
       const uint8_t m[3] = {(uint8_t)(0xB0 | REFACE_KEY_CHANNEL), 11, (uint8_t)expr};
       sendBytes(m, 3);
     }
@@ -256,9 +270,11 @@ void serviceJoystick() {
   }
   if (lastBend < 0 || abs(bend - lastBend) >= 32 || (bend == 8192 && lastBend != 8192)) {
     lastBend = bend;
+    showStick(STICK_SHOW_BEND, bend - 8192);
     const uint8_t m[3] = {(uint8_t)(0xE0 | REFACE_KEY_CHANNEL), (uint8_t)(bend & 0x7F), (uint8_t)(bend >> 7)};
     sendBytes(m, 3);
   }
+  stickPrimed = true;
 }
 #endif
 

@@ -72,4 +72,4 @@ static const char *const REFACE_GUIDE[3][3] = {
 enum : uint8_t { SPARE_LOOPER = 0, SPARE_PANIC, SPARE_SUSTAIN, SPARE_COUNT };
 static const char *const REFACE_SPARE_NAMES[SPARE_COUNT] = {"Looper", "Panic", "Sustain"};
 enum : uint8_t { STICK_CC11 = 0, STICK_CC7, STICK_COUNT };
-static const char *const REFACE_STICK_NAMES[STICK_COUNT] = {"CC11", "CC7"};
+static const char *const REFACE_STICK_NAMES[STICK_COUNT] = {"CC11 Exp", "CC7 Vol"};

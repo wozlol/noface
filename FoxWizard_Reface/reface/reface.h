@@ -57,7 +57,10 @@ struct RefacePanel {
   volatile uint8_t loopState;   // the main brain's LS_*: 0 none, 1 armed, 2 recording, 3 playing, 4 stopped
   volatile bool loopOverdub, loopPaused;
   volatile uint8_t loopBars;    // the loop's length, or the next take's with no loop. 0 Free
+  volatile uint8_t stickWhat;   // STICK_SHOW_*, what the stick sent last
+  volatile int16_t stickValue;
   volatile uint8_t guidePage;   // 0-2, the Guide page shown while Shift is on
 };
-constexpr uint8_t REFACE_SHOW_FW = 40, REFACE_SHOW_SPARE = 41; // lastKey values for the two panel buttons
+constexpr uint8_t REFACE_SHOW_FW = 40, REFACE_SHOW_SPARE = 41, REFACE_SHOW_STICK = 42; // lastKey values past the 37 keys
+enum : uint8_t { STICK_SHOW_MOD = 0, STICK_SHOW_EXP, STICK_SHOW_VOL, STICK_SHOW_BEND };
 extern RefacePanel refacePanel;
