@@ -13,7 +13,8 @@
 #include "reface_pipe.h"
 #include "hotkeys.h"
 
-RefacePanel refacePanel = {0, SPARE_LOOPER, SHIFT_OFF, 0xFF, 0, 0, false, STICK_CC11, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0, false, false, 0, 0, 0, 0, 120, 0, -2, false};
+RefacePanel refacePanel = {0, SPARE_LOOPER, SHIFT_OFF, 0xFF, 0, 0, false, STICK_CC11, 0, 0, 0, 0, -1, 0,
+                            0, 0, 0, 0, false, false, 0, 0, 120, 0, -2, false, REFACE_KEY_CHANNEL, 0, 0}; // in field order
 
 namespace {
 
@@ -27,6 +28,7 @@ bool restingMap[7][12];
 volatile bool cellDown[12]; // BK0 panel cells, by MK index
 volatile bool cellResting[12];
 uint8_t sentNote[7][6];    // the note a held key sent, so its Note Off matches after an octave change
+uint8_t sentChannel[7][6]; // and its channel, so it matches after a Live Ch change
 bool keyHot[7][6];         // a held key that went down with Shift on: its release is the hotkey's, not a Note Off
 volatile bool btHeld = false;
 
@@ -92,7 +94,7 @@ void mainAction(uint8_t type, uint8_t a, bool down) {
 }
 
 void sendSustain(bool down) {
-  const uint8_t m[3] = {(uint8_t)(0xB0 | REFACE_KEY_CHANNEL), 64, (uint8_t)(down ? 127 : 0)};
+  const uint8_t m[3] = {(uint8_t)(0xB0 | (refacePanel.keyChannel & 0x0F)), 64, (uint8_t)(down ? 127 : 0)};
   sendBytes(m, 3);
 }
 
@@ -139,7 +141,9 @@ void noteOn(int bk, int position, int velocity) {
   keyHot[bk][position] = false;
   const int note = constrain(key + 12 * refacePanel.octave, 0, 127);
   sentNote[bk][position] = (uint8_t)note;
-  const uint8_t m[3] = {(uint8_t)(0x90 | REFACE_KEY_CHANNEL), (uint8_t)note, (uint8_t)velocity};
+  const uint8_t ch = refacePanel.keyChannel & 0x0F;
+  sentChannel[bk][position] = ch;
+  const uint8_t m[3] = {(uint8_t)(0x90 | ch), (uint8_t)note, (uint8_t)velocity};
   sendBytes(m, 3);
 }
 
@@ -151,7 +155,7 @@ void noteOff(int bk, int position) {
     hotkey(key - REFACE_LOWEST_NOTE, false);
     return;
   }
-  const uint8_t m[3] = {(uint8_t)(0x80 | REFACE_KEY_CHANNEL), sentNote[bk][position], 0};
+  const uint8_t m[3] = {(uint8_t)(0x80 | sentChannel[bk][position]), sentNote[bk][position], 0};
   sendBytes(m, 3);
 }
 
@@ -213,6 +217,21 @@ bool isCell(int mk) {
 int joyCenterX = 2048, joyCenterY = 2048;
 int lastModCc = -1, lastExprCc = -1, lastVolCc = -1, lastBend = -1;
 
+// Live Ch moved the keys to a new channel: the pedal and the bend let go on the old one, the stick and a toggled pedal
+// carry over to the new one. Held keys still end on the channel they started on.
+uint8_t servedChannel = REFACE_KEY_CHANNEL;
+void serviceKeyChannel() {
+  const uint8_t ch = refacePanel.keyChannel & 0x0F;
+  if (ch == servedChannel) return;
+  const uint8_t pedalUp[3] = {(uint8_t)(0xB0 | servedChannel), 64, 0};
+  const uint8_t bendCenter[3] = {(uint8_t)(0xE0 | servedChannel), 0x00, 0x40};
+  sendBytes(pedalUp, 3);
+  sendBytes(bendCenter, 3);
+  servedChannel = ch;
+  lastModCc = lastExprCc = lastVolCc = lastBend = -1;
+  if (refacePanel.sustainOn) sendSustain(true);
+}
+
 // What the stick sends, on the screen for 2 s after it last moved. Not at power on, when every value goes out once.
 bool stickPrimed = false;
 void showStick(uint8_t what, int value) {
@@ -247,7 +266,7 @@ void serviceJoystick() {
   if (mod != lastModCc) {
     lastModCc = mod;
     showStick(STICK_SHOW_MOD, mod);
-    const uint8_t m[3] = {(uint8_t)(0xB0 | REFACE_KEY_CHANNEL), 1, (uint8_t)mod};
+    const uint8_t m[3] = {(uint8_t)(0xB0 | (refacePanel.keyChannel & 0x0F)), 1, (uint8_t)mod};
     sendBytes(m, 3);
   }
   if (refacePanel.stickLeft == STICK_CC7) {
@@ -261,7 +280,7 @@ void serviceJoystick() {
     if (lastVolCc < 0 || (vol != lastVolCc && (abs(vol - lastVolCc) >= 2 || vol == 0 || vol == ceiling))) {
       lastVolCc = vol;
       showStick(STICK_SHOW_VOL, vol);
-      const uint8_t m[3] = {(uint8_t)(0xB0 | REFACE_KEY_CHANNEL), 7, (uint8_t)vol};
+      const uint8_t m[3] = {(uint8_t)(0xB0 | (refacePanel.keyChannel & 0x0F)), 7, (uint8_t)vol};
       sendBytes(m, 3);
     }
     lastExprCc = -1;
@@ -269,7 +288,7 @@ void serviceJoystick() {
     if (expr != lastExprCc) {
       lastExprCc = expr;
       showStick(STICK_SHOW_EXP, expr);
-      const uint8_t m[3] = {(uint8_t)(0xB0 | REFACE_KEY_CHANNEL), 11, (uint8_t)expr};
+      const uint8_t m[3] = {(uint8_t)(0xB0 | (refacePanel.keyChannel & 0x0F)), 11, (uint8_t)expr};
       sendBytes(m, 3);
     }
     lastVolCc = -1;
@@ -277,7 +296,7 @@ void serviceJoystick() {
   if (lastBend < 0 || abs(bend - lastBend) >= 32 || (bend == 8192 && lastBend != 8192)) {
     lastBend = bend;
     showStick(STICK_SHOW_BEND, bend - 8192);
-    const uint8_t m[3] = {(uint8_t)(0xE0 | REFACE_KEY_CHANNEL), (uint8_t)(bend & 0x7F), (uint8_t)(bend >> 7)};
+    const uint8_t m[3] = {(uint8_t)(0xE0 | (refacePanel.keyChannel & 0x0F)), (uint8_t)(bend & 0x7F), (uint8_t)(bend >> 7)};
     sendBytes(m, 3);
   }
   stickPrimed = true;
@@ -354,6 +373,7 @@ void keybedTask(void *) {
       refacePanel.ceilingPot = (uint16_t)analogRead(REFACE_CEILING_POT_PIN);
 #endif
 #if REFACE_JOYSTICK
+      serviceKeyChannel();
       serviceJoystick();
 #endif
       if (++batteryTicks >= 800) { // about every 10 s
@@ -451,4 +471,11 @@ void refaceShowLiveChannel(int8_t channel) {
   refacePanel.lastKey = REFACE_SHOW_LIVE_CH;
   refacePanel.lastAtMs = millis();
   panelChanged();
+}
+
+// Live Ch with no route taking the keys: the keys themselves move channel, 1 to 16 round. The keybed task carries the change.
+int8_t refaceStepKeyChannel(bool up) {
+  const uint8_t ch = refacePanel.keyChannel & 0x0F;
+  refacePanel.keyChannel = (uint8_t)((ch + (up ? 1 : 15)) & 0x0F);
+  return (int8_t)refacePanel.keyChannel;
 }

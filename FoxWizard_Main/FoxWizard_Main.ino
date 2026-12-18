@@ -5146,7 +5146,10 @@ void refaceServiceHotkeys() {
           bool toggle = false;
           if (routeAcceptsSource(routes[i], DEV_TRS, 0)) runAction(i, act, down ? PHASE_PRESS : PHASE_RELEASE, 127, toggle, false);
         }
-        if (type == ACT_LIVE_CHANNEL_STEP && down) refaceShowLiveChannel(refaceKeysLiveChannel());
+        if (type == ACT_LIVE_CHANNEL_STEP && down) {
+          const int8_t ch = refaceKeysLiveChannel();
+          refaceShowLiveChannel(ch == -2 ? refaceStepKeyChannel(a != 0) : ch); // no route: the keys move channel themselves
+        }
         break;
       }
     }

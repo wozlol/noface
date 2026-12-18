@@ -44,8 +44,7 @@ void lastName(char *out, size_t n) {
   }
   if (k == REFACE_SHOW_LIVE_CH) {
     const int c = refacePanel.liveChannel;
-    if (c == -2) snprintf(out, n, "Live Ch: No Route");
-    else if (c < 0) snprintf(out, n, "Live Ch: Own");
+    if (c < 0) snprintf(out, n, "Live Ch: Route's Own");
     else snprintf(out, n, "Live Ch %d", c + 1);
     return;
   }
