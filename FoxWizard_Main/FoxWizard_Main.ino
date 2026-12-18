@@ -5812,8 +5812,8 @@ void dispatchNoteEvent(uint8_t inputDevice, uint8_t channel, bool isNoteOn, uint
                   (isNoteOn ? 0x90 : 0x80) | channel, rawNote, isNoteOn ? velocity : 0);
   }
   // Recording what goes out, a note no route matched went out by the Main Mode above, which the looper never heard: with no
-  // routes it waited armed forever. Loop Unrouted Channels records it on the ports the mode sent it to.
-  if (!looperEmitting && looperRecordsOutputs() && !matchedAny && !looperSettings.loopUnroutedOff && !noteOffSwallowed) {
+  // routes it waited armed forever. Recording after the routes records everything sent, on the ports the mode sent it to.
+  if (!looperEmitting && looperRecordsOutputs() && !matchedAny && !noteOffSwallowed) {
     const uint16_t mask = modeDefaultPorts(inputDevice);
     if (mask) looperCapture(mask, (isNoteOn ? 0x90 : 0x80) | channel, rawNote, isNoteOn ? velocity : 0);
   }
@@ -6066,7 +6066,7 @@ void processIncomingEvent(uint8_t inputDevice, uint8_t statusHi, uint8_t channel
     looperCaptureCc((uint16_t)((inputDevice << 8) | (inputDevice == DEV_HOST ? currentHostPort : 0)), channel, number, data2);
   }
   // An unrouted CC on the output side, the same rule as unrouted notes (see dispatchNoteEvent).
-  if (kind == MK_CC && !looperEmitting && looperRecordsOutputs() && !matchedAny && !looperSettings.loopUnroutedOff) {
+  if (kind == MK_CC && !looperEmitting && looperRecordsOutputs() && !matchedAny) {
     const uint16_t mask = modeDefaultPorts(inputDevice);
     if (mask) looperCaptureCc(mask, channel, number, data2);
   }
