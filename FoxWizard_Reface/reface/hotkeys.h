@@ -17,6 +17,7 @@ enum : uint8_t {
   HK_GUIDE,       // the next Guide page
   HK_KEY_CH_DOWN, // the channel the keys send on, as a keyboard's own MIDI channel, 1 to 16 round
   HK_KEY_CH_UP,
+  HK_KNOB_MODE,   // the velocity knob: velocity or CC74
   HK_USB_ROLE,    // held 2 s: the USB port Device or Host, then a restart
 };
 
@@ -47,7 +48,7 @@ static const RefaceHotkey REFACE_HOTKEYS[37] = {
   {HK_MAIN, REFACE_ACT_STUTTER_LENGTH, 1, "Stutter 1/4 Bar"},       // G3
   {HK_MAIN, REFACE_ACT_BARS, 1, "Bars Up"},    // G#3
   {HK_MAIN, REFACE_ACT_STUTTER_LENGTH, 0, "Stutter 1/8 Bar"},       // A3
-  {HK_NONE, 0, 0, nullptr},                                         // A#3
+  {HK_KNOB_MODE, 0, 0, "Knob"},                                      // A#3
   {HK_NONE, 0, 0, nullptr},                                         // B3
   // C4 octave: Looper
   {HK_MAIN, REFACE_ACT_LOOPER, REFACE_LOOP_PLAY_ARM_REC, "Play/Arm/Rec"},       // C4
@@ -68,7 +69,7 @@ static const RefaceHotkey REFACE_HOTKEYS[37] = {
 // The Guide while Shift is on, one page per octave, stepping on by itself every 2 s. Each page lists its keys in order from its first key.
 static const char *const REFACE_GUIDE[3][3] = {
   {"C2 Oct- Ch- Oct+ Ch+", "Panic Spare Stick Echo", "Arp- Tap Arp+ BT"},
-  {"C3 St4 Bpm- St2 Bpm+", "St1 St1/2 Bar- St1/4", "Bar+ St1/8"},
+  {"C3 St4 Bpm- St2 Bpm+", "St1 St1/2 Bar- St1/4", "Bar+ St1/8 Knob"},
   {"C4 Play Stop Undo Redo", "Half Dbl NoteDel", "C5 Next, Hold: USB"},
 };
 

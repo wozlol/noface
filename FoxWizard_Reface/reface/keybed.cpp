@@ -14,7 +14,7 @@
 #include "hotkeys.h"
 
 RefacePanel refacePanel = {0, SPARE_LOOPER, SHIFT_OFF, 0xFF, 0, 0, false, STICK_CC11, 0, 0, 0, 0, -1, 0,
-                            0, 0, 0, 0, false, false, 0, 0, 120, 0, -2, false, REFACE_KEY_CHANNEL, 0, 0, 0, false}; // in field order
+                            0, 0, 0, 0, false, false, 0, 0, 120, 0, -2, false, REFACE_KEY_CHANNEL, 0, 0, 0, false, 0, 127, 0}; // in field order
 
 namespace {
 
@@ -114,6 +114,12 @@ void hotkey(int k, bool down) {
       }
       break;
     case HK_BLUETOOTH: btHeld = down; break;
+    case HK_KNOB_MODE:
+      if (down) {
+        refacePanel.knobMode = refacePanel.knobMode == KNOB_CC ? KNOB_VELOCITY : KNOB_CC;
+        refacePanel.spareDirty = true; // saved with the Spare job
+      }
+      break;
     case HK_KEY_CH_DOWN:
     case HK_KEY_CH_UP:
       if (down) {
@@ -270,30 +276,68 @@ void serviceKeyChannel() {
   if (refacePanel.sustainOn) sendSustain(true);
 }
 
-// What the stick sends, on the screen for 2 s after it last moved. Not at power on, when every value goes out once.
+// What a stick or knob sends, on the screen while it moves and 2 s after, with a bar along the bottom row for how far across it
+// is. A stick back at rest clears it at once. Not at power on, when every value goes out once, nor on a Key Ch resend.
 bool stickPrimed = false;
-void showStick(uint8_t what, int value) {
+void showAnalog(uint8_t what, int value, uint16_t permille) {
   if (!stickPrimed || stickResend) return;
   refacePanel.stickWhat = what;
   refacePanel.stickValue = (int16_t)value;
+  refacePanel.analogBar = permille > 1000 ? 1000 : permille;
   refacePanel.lastKey = REFACE_SHOW_STICK;
   refacePanel.lastAtMs = millis();
   panelChanged();
 }
+void showRest(uint8_t what) {
+  if (!stickPrimed || stickResend) return;
+  if (refacePanel.lastKey != REFACE_SHOW_STICK || refacePanel.stickWhat != what) return;
+  refacePanel.lastKey = 0xFF;
+  panelChanged();
+}
+
+// Four ADC reads averaged, then smoothed: the ESP32's ADC wanders tens of counts at rest.
+int readAvg(int pin) {
+  int sum = 0;
+  for (int i = 0; i < 4; i++) sum += analogRead(pin);
+  return sum >> 2;
+}
+// Each read moves 1/2^shift of the way: the stick 1/4 (about 40 ms to settle at 12 ms reads, no lag a player feels), the knobs 1/8.
+struct Smooth {
+  uint8_t shift;
+  int32_t acc = -1;
+  int step(int raw) {
+    if (acc < 0) acc = raw << shift;
+    acc += raw - (acc >> shift);
+    return acc >> shift;
+  }
+};
+Smooth smoothX{2}, smoothY{2}, smoothVel{3}, smoothCeiling{3};
+
+// A 0-127 value that moves only when the reading is 1.5 steps away from where it was sent, so a resting knob or stick never
+// flickers between two numbers. The ends always land.
+int hold127(int raw4095, int last) {
+  const int target = raw4095 * 127 / 4095;
+  if (last < 0) return target;
+  const int lastCenter = last * 4095 / 127;
+  if (abs(raw4095 - lastCenter) < 48 && target != 0 && target != 127) return last;
+  return target;
+}
 
 void serviceJoystick() {
-  const int rawX = analogRead(REFACE_JOY_X_PIN);
-  const int y = analogRead(REFACE_JOY_Y_PIN);
+  const int rawX = smoothX.step(readAvg(REFACE_JOY_X_PIN));
+  const int y = smoothY.step(readAvg(REFACE_JOY_Y_PIN));
   refacePanel.joyX = (uint16_t)rawX;
   refacePanel.joyY = (uint16_t)y;
-  const int dead = 80;
-  // How far past the dead zone each way, 0-127, from the raw ends. Mirroring swaps the two sides, so both still reach full.
-  const int high = rawX > joyCenterX + dead ? (rawX - joyCenterX - dead) * 127 / max(1, 4095 - joyCenterX - dead) : 0;
-  const int low = rawX < joyCenterX - dead ? (joyCenterX - dead - rawX) * 127 / max(1, joyCenterX - dead) : 0;
-  int mod = REFACE_JOY_X_INVERT ? low : high;
-  int expr = 127 - (REFACE_JOY_X_INVERT ? high : low);
-  mod = constrain(mod, 0, 127);
-  expr = constrain(expr, 0, 127);
+  const int dead = REFACE_JOY_DEAD;
+  // How far past the dead zone each way, 0-4095, from the raw ends. Mirroring swaps the two sides, so both still reach full.
+  const int high = rawX > joyCenterX + dead ? (rawX - joyCenterX - dead) * 4095 / max(1, 4095 - joyCenterX - dead) : 0;
+  const int low = rawX < joyCenterX - dead ? (joyCenterX - dead - rawX) * 4095 / max(1, joyCenterX - dead) : 0;
+  const int modRaw = constrain(REFACE_JOY_X_INVERT ? low : high, 0, 4095);
+  const int otherRaw = constrain(REFACE_JOY_X_INVERT ? high : low, 0, 4095);
+  const int mod = hold127(modRaw, lastModCc);
+  static int lastOther = -1;
+  lastOther = hold127(otherRaw, lastOther);
+  const int expr = 127 - lastOther;
   int dy = y - joyCenterY;
   if (abs(dy) < dead) dy = 0;
   else dy += dy > 0 ? -dead : dead;
@@ -303,21 +347,19 @@ void serviceJoystick() {
   bend = constrain(bend, 0, 16383);
   if (mod != lastModCc) {
     lastModCc = mod;
-    showStick(STICK_SHOW_MOD, mod);
+    if (mod == 0) showRest(STICK_SHOW_MOD);
+    else showAnalog(STICK_SHOW_MOD, mod, mod * 1000 / 127);
     const uint8_t m[3] = {(uint8_t)(0xB0 | (refacePanel.keyChannel & 0x0F)), 1, (uint8_t)mod};
     sendBytes(m, 3);
   }
   if (refacePanel.stickLeft == STICK_CC7) {
-    // CC7: the ceiling pot sets the value at center, full left is 0. Pot readings move in steps of 2 to keep a resting pot quiet.
-#if REFACE_CEILING_POT
-    const int ceiling = refacePanel.ceilingPot * 127 / 4095;
-#else
-    const int ceiling = 127;
-#endif
+    // CC7: the ceiling pot sets the value at center, full over is 0.
+    const int ceiling = refacePanel.ceiling127;
     const int vol = expr * ceiling / 127;
-    if (lastVolCc < 0 || (vol != lastVolCc && (abs(vol - lastVolCc) >= 2 || vol == 0 || vol == ceiling))) {
+    if (vol != lastVolCc) {
       lastVolCc = vol;
-      showStick(STICK_SHOW_VOL, vol);
+      if (expr == 127) showRest(STICK_SHOW_VOL);
+      else showAnalog(STICK_SHOW_VOL, vol, vol * 1000 / 127);
       const uint8_t m[3] = {(uint8_t)(0xB0 | (refacePanel.keyChannel & 0x0F)), 7, (uint8_t)vol};
       sendBytes(m, 3);
     }
@@ -325,20 +367,61 @@ void serviceJoystick() {
   } else {
     if (expr != lastExprCc) {
       lastExprCc = expr;
-      showStick(STICK_SHOW_EXP, expr);
+      if (expr == 127) showRest(STICK_SHOW_EXP);
+      else showAnalog(STICK_SHOW_EXP, expr, expr * 1000 / 127);
       const uint8_t m[3] = {(uint8_t)(0xB0 | (refacePanel.keyChannel & 0x0F)), 11, (uint8_t)expr};
       sendBytes(m, 3);
     }
     lastVolCc = -1;
   }
-  if (lastBend < 0 || abs(bend - lastBend) >= 32 || (bend == 8192 && lastBend != 8192)) {
+  if (lastBend < 0 || abs(bend - lastBend) >= 64 || ((bend == 8192 || bend == 0 || bend == 16383) && bend != lastBend)) {
     lastBend = bend;
-    showStick(STICK_SHOW_BEND, bend - 8192);
+    if (bend == 8192) showRest(STICK_SHOW_BEND);
+    else showAnalog(STICK_SHOW_BEND, bend - 8192, (uint16_t)(bend * 1000L / 16383));
     const uint8_t m[3] = {(uint8_t)(0xE0 | (refacePanel.keyChannel & 0x0F)), (uint8_t)(bend & 0x7F), (uint8_t)(bend >> 7)};
     sendBytes(m, 3);
   }
   stickResend = false;
   stickPrimed = true;
+}
+
+// The two knobs. Velocity knob: the velocity floor (up plays every key at 127), or CC74 on the key channel, Shift + A#3.
+// Ceiling knob: CC7 at the stick's center when the stick's other side is CC7. Both show on the screen when turned.
+int lastVelShown = -1, lastKnobCc = -1, lastCeilingShown = -1;
+void servicePots() {
+#if REFACE_VELOCITY_POT
+  const int vel = smoothVel.step(readAvg(REFACE_VEL_POT_PIN));
+  refacePanel.velPot = (uint16_t)vel;
+  if (refacePanel.knobMode == KNOB_CC) {
+    velPotRaw = 0; // velocity as played
+    const int cc = hold127(vel, lastKnobCc);
+    if (cc != lastKnobCc) {
+      lastKnobCc = cc;
+      showAnalog(STICK_SHOW_KNOB_CC, cc, cc * 1000 / 127);
+      const uint8_t m[3] = {(uint8_t)(0xB0 | (refacePanel.keyChannel & 0x0F)), REFACE_KNOB_CC, (uint8_t)cc};
+      sendBytes(m, 3);
+    }
+    lastVelShown = -1;
+  } else {
+    const int shown = hold127(vel, lastVelShown);
+    if (shown != lastVelShown) {
+      lastVelShown = shown;
+      velPotRaw = (uint16_t)(shown * 4095 / 127); // the held value, so velocity never wanders with ADC noise
+      showAnalog(STICK_SHOW_VEL, shown * 100 / 127, shown * 1000 / 127);
+    }
+    lastKnobCc = -1;
+  }
+#endif
+#if REFACE_CEILING_POT
+  const int ceilingRaw = smoothCeiling.step(readAvg(REFACE_CEILING_POT_PIN));
+  refacePanel.ceilingPot = (uint16_t)ceilingRaw;
+  const int ceiling = hold127(ceilingRaw, lastCeilingShown);
+  if (ceiling != lastCeilingShown) {
+    lastCeilingShown = ceiling;
+    refacePanel.ceiling127 = (uint8_t)ceiling;
+    showAnalog(STICK_SHOW_CEILING, ceiling, ceiling * 1000 / 127);
+  }
+#endif
 }
 #endif
 
@@ -404,13 +487,7 @@ void keybedTask(void *) {
     scanOnce();
     if (++slow >= 8) { // about every 12 ms
       slow = 0;
-#if REFACE_VELOCITY_POT
-      velPotRaw = (uint16_t)analogRead(REFACE_VEL_POT_PIN);
-      refacePanel.velPot = velPotRaw;
-#endif
-#if REFACE_CEILING_POT
-      refacePanel.ceilingPot = (uint16_t)analogRead(REFACE_CEILING_POT_PIN);
-#endif
+      servicePots();
       serviceKeyChannel();
       serviceUsbHold();
 #if REFACE_JOYSTICK
@@ -436,6 +513,7 @@ void refaceKeybedStart() {
     const uint8_t stick = p.getUChar("stick", STICK_CC11);
     refacePanel.stickLeft = stick < STICK_COUNT ? stick : STICK_CC11;
     refacePanel.keyChannel = p.getUChar("keych", REFACE_KEY_CHANNEL) & 0x0F;
+    refacePanel.knobMode = p.getUChar("knob", KNOB_VELOCITY) == KNOB_CC ? KNOB_CC : KNOB_VELOCITY;
     p.end();
   }
   for (int bk = 0; bk < 7; bk++) pinMode(REFACE_BK_PINS[bk], OUTPUT);
@@ -452,8 +530,12 @@ void refaceKeybedStart() {
   for (int mk = 0; mk < 12; mk++) cellResting[mk] = false;
 #if REFACE_JOYSTICK
   analogReadResolution(12);
-  joyCenterX = analogRead(REFACE_JOY_X_PIN);
-  joyCenterY = analogRead(REFACE_JOY_Y_PIN);
+  { // the stick's rest, averaged at power on
+    int sx = 0, sy = 0;
+    for (int i = 0; i < 16; i++) { sx += analogRead(REFACE_JOY_X_PIN); sy += analogRead(REFACE_JOY_Y_PIN); }
+    joyCenterX = sx / 16;
+    joyCenterY = sy / 16;
+  }
 #endif
   xTaskCreatePinnedToCore(keybedTask, "keybed", 4096, nullptr, 2, nullptr, 1);
 }
@@ -480,6 +562,7 @@ void refaceKeybedFactoryReset() {
   refacePanel.spare = SPARE_LOOPER;
   refacePanel.stickLeft = STICK_CC11;
   refacePanel.keyChannel = REFACE_KEY_CHANNEL;
+  refacePanel.knobMode = KNOB_VELOCITY;
   refacePanel.spareDirty = false;
   panelChanged();
 }

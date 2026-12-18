@@ -44,10 +44,17 @@ void lastName(char *out, size_t n) {
     return;
   }
   if (k == REFACE_SHOW_STICK) {
-    static const char *const WHAT[4] = {"CC1 Mod", "CC11 Exp", "CC7 Vol", "Bend"};
-    const uint8_t w = refacePanel.stickWhat & 3;
-    if (w == STICK_SHOW_BEND) snprintf(out, n, "Bend %+d", (int)refacePanel.stickValue);
-    else snprintf(out, n, "%s %d", WHAT[w], (int)refacePanel.stickValue);
+    const int v = refacePanel.stickValue;
+    switch (refacePanel.stickWhat) {
+      case STICK_SHOW_MOD: snprintf(out, n, "CC1 Mod %d", v); break;
+      case STICK_SHOW_EXP: snprintf(out, n, "CC11 Exp %d", v); break;
+      case STICK_SHOW_VOL: snprintf(out, n, "CC7 Vol %d", v); break;
+      case STICK_SHOW_BEND: snprintf(out, n, "Bend %+d", v); break;
+      case STICK_SHOW_VEL: if (v == 0) snprintf(out, n, "Vel: As Played"); else snprintf(out, n, "Vel Floor %d%%", v); break;
+      case STICK_SHOW_KNOB_CC: snprintf(out, n, "Knob CC%d %d", REFACE_KNOB_CC, v); break;
+      case STICK_SHOW_CEILING: snprintf(out, n, "CC7 Ceiling %d", v); break;
+      default: out[0] = 0;
+    }
     return;
   }
   if (k == REFACE_SHOW_SPARE) {
@@ -63,6 +70,7 @@ void lastName(char *out, size_t n) {
   else if (h.kind == HK_STICK_LEFT) snprintf(out, n, "Stick: %s", REFACE_STICK_NAMES[refacePanel.stickLeft % STICK_COUNT]);
   else if (h.kind == HK_OCT_DOWN || h.kind == HK_OCT_UP) snprintf(out, n, "Octave %+d", (int)refacePanel.octave);
   else if (h.kind == HK_GUIDE) out[0] = 0; // the page itself shows
+  else if (h.kind == HK_KNOB_MODE) snprintf(out, n, refacePanel.knobMode == KNOB_CC ? "Knob: CC%d" : "Knob: Velocity", REFACE_KNOB_CC);
   else if (h.kind == HK_USB_ROLE) out[0] = 0; // the hold shows while C5 is down, the page after
   else if (h.kind == HK_MAIN && h.type == REFACE_ACT_BPM) snprintf(out, n, "BPM %u", (unsigned)refacePanel.bpm);
   else if (h.kind == HK_MAIN && h.type == REFACE_ACT_BARS) {
@@ -95,12 +103,13 @@ void draw() {
     snprintf(line, sizeof(line), "Ch%d", refacePanel.keyChannel + 1); // the keys' own channel, between Bars ("16 Bars" ends at 55) and Oct (from 92)
     oled.drawStr(74 - oled.getStrWidth(line) / 2, 8, line);
     snprintf(line, sizeof(line), "Spare: %s", REFACE_SPARE_NAMES[refacePanel.spare % SPARE_COUNT]);
-    oled.drawStr(0, 19, line);
+    oled.drawStr(0, 18, line);
     int mv, pct;
     if (refaceBattery(mv, pct)) snprintf(line, sizeof(line), "%d%%", pct);
     else snprintf(line, sizeof(line), "Bat --");
-    oled.drawStr(128 - oled.getStrWidth(line), 19, line);
-    if (name[0]) oled.drawStr(0, 30, name);
+    oled.drawStr(128 - oled.getStrWidth(line), 18, line);
+    if (name[0]) oled.drawStr(0, 28, name);
+    if (name[0] && refacePanel.lastKey == REFACE_SHOW_STICK) oled.drawHLine(0, 31, (refacePanel.analogBar * 128 + 500) / 1000);
   } else {
     oled.setFont(u8g2_font_6x10_tf);
     oled.drawStr(0, 7, refacePanel.shift == SHIFT_LOCKED ? "ShiftLocked" : "Shift");
@@ -126,6 +135,7 @@ void saveSpare() {
   prefs.putUChar("spare", refacePanel.spare);
   prefs.putUChar("stick", refacePanel.stickLeft);
   prefs.putUChar("keych", refacePanel.keyChannel);
+  prefs.putUChar("knob", refacePanel.knobMode);
   prefs.end();
 }
 

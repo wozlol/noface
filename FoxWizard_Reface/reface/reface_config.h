@@ -49,6 +49,8 @@ constexpr bool REFACE_JOY_X_INVERT = true; // mirrors the X axis: true puts mod 
 constexpr int REFACE_CEILING_POT_PIN = 11; // CC7 at the stick's center when Stick Left is CC7
 constexpr int REFACE_JOY_Y_PIN = 13;    // pitch bend, down raises the pitch
 constexpr bool REFACE_JOY_Y_INVERT = false;
+constexpr int REFACE_JOY_DEAD = 240;     // the stick's rest, in ADC counts each way of center (of 4095)
+constexpr uint8_t REFACE_KNOB_CC = 74;  // the velocity knob's CC when switched to CC (Shift + A#3): 74, the usual filter cutoff
 constexpr int REFACE_VEL_POT_PIN = 10;  // all the way down leaves velocity alone, all the way up plays every key at 127
 
 // ---- DIN MIDI OUT on RX (GPIO44). It idles high from power on, so a synth hears nothing until real MIDI. TX (GPIO43) would

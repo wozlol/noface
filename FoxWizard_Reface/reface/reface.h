@@ -69,7 +69,12 @@ struct RefacePanel {
   volatile uint8_t guidePage;   // 0-2, the Guide page shown while Shift is on
   volatile uint8_t usbSwitching; // 0, 1 restarting as Device, 2 restarting as Host
   volatile bool usbHolding;     // Shift + C5 is down, the USB switch is counting
+  volatile uint16_t analogBar;  // 0-1000, how far across the stick or knob on screen is
+  volatile uint8_t ceiling127;  // the ceiling knob, 0-127, held steady
+  volatile uint8_t knobMode;    // KNOB_*, the velocity knob's job, Shift + A#3, saved
 };
 constexpr uint8_t REFACE_SHOW_FW = 40, REFACE_SHOW_SPARE = 41, REFACE_SHOW_STICK = 42, REFACE_SHOW_LIVE_CH = 43; // lastKey values past the 37 keys
-enum : uint8_t { STICK_SHOW_MOD = 0, STICK_SHOW_EXP, STICK_SHOW_VOL, STICK_SHOW_BEND };
+enum : uint8_t { STICK_SHOW_MOD = 0, STICK_SHOW_EXP, STICK_SHOW_VOL, STICK_SHOW_BEND, STICK_SHOW_VEL, STICK_SHOW_KNOB_CC,
+                 STICK_SHOW_CEILING, STICK_SHOW_COUNT };
+enum : uint8_t { KNOB_VELOCITY = 0, KNOB_CC };
 extern RefacePanel refacePanel;
