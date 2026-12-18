@@ -70,7 +70,7 @@ Spec and SysEx: `SOUND_PROTOCOL.md`. Patchling shows the Sound row only for a un
 | Shift | 3 | held: Shift. Two taps: Shift locked until the next press |
 | Spare | 8 | Looper (one-button looper), Panic or Sustain (CC64 on channel 1). Shift + F2 steps through them, saved |
 
-Each button: one leg to board pin 38, the other to a 1N4148's black band, its plain end to the sense pin. OLED: SSD1306 128x32, SDA 44, SCL 21, 3V3.
+Each button: one leg to board pin 38, the other to a 1N4148's black band, its plain end to the sense pin. OLED: SSD1306 128x32, SDA to RX (GPIO 44), SCL to 21 (GPIO 21), 3V3. DIN MIDI OUT is on TX (GPIO 43).
 
 ## Shift + Key
 
