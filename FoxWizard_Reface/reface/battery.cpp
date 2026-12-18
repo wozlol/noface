@@ -8,8 +8,6 @@
 
 namespace {
 
-int batMv = -1;
-uint32_t lastSampleMs = 0;
 uint32_t shownRgb = 0xFFFFFFFF;
 
 // Rough NiMH curve per cell, resting: 1.40 V full, 1.00 V empty. Flat in the middle, so the steps are wide there.
@@ -21,28 +19,24 @@ int percentFromCellMv(int v) {
   return 100;
 }
 
-void sample() {
-  uint32_t sum = 0;
-  for (int i = 0; i < 16; i++) sum += analogReadMilliVolts(REFACE_BAT_PIN);
-  batMv = (int)(sum / 16);
-}
-
 }  // namespace
 
+void refaceBatterySample() {
+  uint32_t sum = 0;
+  for (int i = 0; i < 16; i++) sum += analogReadMilliVolts(REFACE_BAT_PIN);
+  refacePanel.batteryMv = (int16_t)(sum / 16);
+}
+
 bool refaceBattery(int &mv, int &percent) {
-  if (batMv < REFACE_BAT_NONE_MV) return false;
-  mv = batMv;
-  percent = percentFromCellMv(batMv / REFACE_BAT_CELLS);
+  const int v = refacePanel.batteryMv;
+  if (v < REFACE_BAT_NONE_MV) return false;
+  mv = v;
+  percent = percentFromCellMv(v / REFACE_BAT_CELLS);
   return true;
 }
 
-// Called by the OLED task every 20 ms. Reads the battery every 10 s and writes the light only when its colour changes.
+// Called by the OLED task every 20 ms. The keybed task reads the battery every 10 s. The light is written only when its colour changes.
 void refaceBatteryService() {
-  const uint32_t now = millis();
-  if (batMv < 0 || now - lastSampleMs >= 10000) {
-    lastSampleMs = now;
-    sample();
-  }
   int mv, pct;
   uint8_t r = 0, g = 0;
   if (refaceBattery(mv, pct)) {

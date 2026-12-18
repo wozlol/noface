@@ -24,6 +24,7 @@ void refaceBtStart();
 void refaceOledStart();
 void refaceBatteryService();        // the battery light, from the OLED task
 bool refaceBattery(int &mv, int &percent); // false when no battery is seen
+void refaceBatterySample();         // from the keybed task, the one task that reads the ADC
 void refaceKeybedFactoryReset();    // the Spare button back to Looper
 
 // Shift + key actions for the main brain, the mapper's own numbers. FoxWizard_Main.ino checks them against its enums.
@@ -46,6 +47,10 @@ struct RefacePanel {
   volatile uint8_t lastKey;     // the last Shift + key, index into REFACE_HOTKEYS, 0xFF none
   volatile uint32_t lastAtMs;
   volatile uint32_t changes;    // counts up on every change, so the OLED redraws only then
-  volatile bool spareDirty;     // the Spare button's job changed and is not saved yet
+  volatile bool spareDirty;     // the Spare button's job or Stick Left changed and is not saved yet
+  volatile uint8_t stickLeft;   // STICK_* in hotkeys.h
+  volatile uint16_t velPot, ceilingPot, joyX, joyY; // raw 0-4095, for the panel readout
+  volatile int16_t batteryMv;   // -1 until read
+  volatile uint8_t oledAddress; // 0 while no screen answers
 };
 extern RefacePanel refacePanel;

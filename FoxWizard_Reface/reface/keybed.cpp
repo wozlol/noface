@@ -13,7 +13,7 @@
 #include "reface_pipe.h"
 #include "hotkeys.h"
 
-RefacePanel refacePanel = {0, SPARE_LOOPER, SHIFT_OFF, 0xFF, 0, 0, false};
+RefacePanel refacePanel = {0, SPARE_LOOPER, SHIFT_OFF, 0xFF, 0, 0, false, STICK_CC11, 0, 0, 0, 0, -1, 0};
 
 namespace {
 
@@ -109,6 +109,12 @@ void hotkey(int k, bool down) {
       }
       break;
     case HK_BLUETOOTH: btHeld = down; break;
+    case HK_STICK_LEFT:
+      if (down) {
+        refacePanel.stickLeft = (refacePanel.stickLeft + 1) % STICK_COUNT;
+        refacePanel.spareDirty = true;
+      }
+      break;
     default: break;
   }
   if (down && h.kind != HK_NONE) {
@@ -189,11 +195,13 @@ bool isCell(int mk) {
 #if REFACE_JOYSTICK
 // Center is read at start. A change is sent only when it moves past a small step, so a resting stick sends nothing.
 int joyCenterX = 2048, joyCenterY = 2048;
-int lastModCc = -1, lastExprCc = -1, lastBend = -1;
+int lastModCc = -1, lastExprCc = -1, lastVolCc = -1, lastBend = -1;
 
 void serviceJoystick() {
   const int x = analogRead(REFACE_JOY_X_PIN);
   const int y = analogRead(REFACE_JOY_Y_PIN);
+  refacePanel.joyX = (uint16_t)x;
+  refacePanel.joyY = (uint16_t)y;
   const int dead = 80;
   int mod = 0, expr = 127;
   if (x > joyCenterX + dead) mod = (x - joyCenterX - dead) * 127 / max(1, 4095 - joyCenterX - dead);
@@ -212,10 +220,27 @@ void serviceJoystick() {
     const uint8_t m[3] = {(uint8_t)(0xB0 | REFACE_KEY_CHANNEL), 1, (uint8_t)mod};
     sendBytes(m, 3);
   }
-  if (expr != lastExprCc) {
-    lastExprCc = expr;
-    const uint8_t m[3] = {(uint8_t)(0xB0 | REFACE_KEY_CHANNEL), 11, (uint8_t)expr};
-    sendBytes(m, 3);
+  if (refacePanel.stickLeft == STICK_CC7) {
+    // CC7: the ceiling pot sets the value at center, full left is 0. Pot readings move in steps of 2 to keep a resting pot quiet.
+#if REFACE_CEILING_POT
+    const int ceiling = refacePanel.ceilingPot * 127 / 4095;
+#else
+    const int ceiling = 127;
+#endif
+    const int vol = expr * ceiling / 127;
+    if (lastVolCc < 0 || (vol != lastVolCc && (abs(vol - lastVolCc) >= 2 || vol == 0 || vol == ceiling))) {
+      lastVolCc = vol;
+      const uint8_t m[3] = {(uint8_t)(0xB0 | REFACE_KEY_CHANNEL), 7, (uint8_t)vol};
+      sendBytes(m, 3);
+    }
+    lastExprCc = -1;
+  } else {
+    if (expr != lastExprCc) {
+      lastExprCc = expr;
+      const uint8_t m[3] = {(uint8_t)(0xB0 | REFACE_KEY_CHANNEL), 11, (uint8_t)expr};
+      sendBytes(m, 3);
+    }
+    lastVolCc = -1;
   }
   if (lastBend < 0 || abs(bend - lastBend) >= 32 || (bend == 8192 && lastBend != 8192)) {
     lastBend = bend;
@@ -278,21 +303,30 @@ void scanOnce() {
   strobeIdle();
 }
 
+// Every ADC read is here, so two tasks never read it at once.
 void keybedTask(void *) {
+  uint8_t slow = 0;
+  uint16_t batteryTicks = 0;
+  refaceBatterySample();
   for (;;) {
     scanOnce();
-#if REFACE_JOYSTICK || REFACE_VELOCITY_POT
-    static uint8_t slow = 0;
     if (++slow >= 8) { // about every 12 ms
       slow = 0;
 #if REFACE_VELOCITY_POT
       velPotRaw = (uint16_t)analogRead(REFACE_VEL_POT_PIN);
+      refacePanel.velPot = velPotRaw;
+#endif
+#if REFACE_CEILING_POT
+      refacePanel.ceilingPot = (uint16_t)analogRead(REFACE_CEILING_POT_PIN);
 #endif
 #if REFACE_JOYSTICK
       serviceJoystick();
 #endif
+      if (++batteryTicks >= 800) { // about every 10 s
+        batteryTicks = 0;
+        refaceBatterySample();
+      }
     }
-#endif
     vTaskDelay(1);
   }
 }
@@ -304,8 +338,10 @@ void refaceKeybedStart() {
     Preferences p;
     p.begin("rfkey", true);
     const uint8_t spare = p.getUChar("spare", SPARE_LOOPER);
-    p.end();
     refacePanel.spare = spare < SPARE_COUNT ? spare : SPARE_LOOPER;
+    const uint8_t stick = p.getUChar("stick", STICK_CC11);
+    refacePanel.stickLeft = stick < STICK_COUNT ? stick : STICK_CC11;
+    p.end();
   }
   for (int bk = 0; bk < 7; bk++) pinMode(REFACE_BK_PINS[bk], OUTPUT);
   for (int mk = 0; mk < 12; mk++) pinMode(REFACE_MK_PINS[mk], INPUT_PULLUP);
@@ -346,6 +382,7 @@ void refaceKeybedFactoryReset() {
   p.clear();
   p.end();
   refacePanel.spare = SPARE_LOOPER;
+  refacePanel.stickLeft = STICK_CC11;
   refacePanel.spareDirty = false;
   panelChanged();
 }

@@ -35,14 +35,18 @@ constexpr uint8_t REFACE_LED_LEVEL = 84;    // a third of full brightness
 constexpr int REFACE_OLED_SDA_PIN = 44;
 constexpr int REFACE_OLED_SCL_PIN = 21;
 
-// ---- Joystick and velocity pot. Off until wired: a floating ADC pin would send a stream of changes ------------------------------
+// ---- Joystick and pots. 0 leaves one out: a floating ADC pin would send a stream of changes ------------------------------------
 #ifndef REFACE_JOYSTICK
-#define REFACE_JOYSTICK 0
+#define REFACE_JOYSTICK 1
 #endif
 #ifndef REFACE_VELOCITY_POT
-#define REFACE_VELOCITY_POT 0
+#define REFACE_VELOCITY_POT 1
 #endif
-constexpr int REFACE_JOY_X_PIN = 12;    // right half CC1 (mod), left half CC11 (127 at center down to 0)
+#ifndef REFACE_CEILING_POT
+#define REFACE_CEILING_POT 1
+#endif
+constexpr int REFACE_JOY_X_PIN = 12;    // right half CC1 (mod). Left half CC11 (127 at center down to 0), or CC7 from the ceiling down
+constexpr int REFACE_CEILING_POT_PIN = 11; // CC7 at the stick's center when Stick Left is CC7
 constexpr int REFACE_JOY_Y_PIN = 13;    // pitch bend, down raises the pitch
 constexpr bool REFACE_JOY_Y_INVERT = false;
 constexpr int REFACE_VEL_POT_PIN = 10;  // all the way down leaves velocity alone, all the way up plays every key at 127

@@ -433,7 +433,8 @@ void soundTask(void *) {
 
 // ---- SysEx, in the main brain's loop ----------------------------------------------------------------------------------------
 constexpr uint8_t CMD_SOUND_GET = 0x50, CMD_SOUND_DATA = 0x51, CMD_SOUND_SET = 0x52, CMD_SAMPLE_BEGIN = 0x53, CMD_SAMPLE_DATA = 0x54,
-                  CMD_SAMPLE_END = 0x55, CMD_SAMPLE_CLEAR = 0x56, CMD_SAMPLE_INFO = 0x57, CMD_SAMPLE_INFO_DATA = 0x58;
+                  CMD_SAMPLE_END = 0x55, CMD_SAMPLE_CLEAR = 0x56, CMD_SAMPLE_INFO = 0x57, CMD_SAMPLE_INFO_DATA = 0x58,
+                  CMD_PANEL_GET = 0x59, CMD_PANEL_DATA = 0x5A;
 constexpr uint8_t ACK_OK = 0, ACK_BAD_INDEX = 1, ACK_BAD_DATA = 2, ACK_FULL = 3;
 
 struct Upload {
@@ -583,6 +584,22 @@ void refaceSysex(uint8_t port, uint8_t cmd, const uint8_t *p, uint8_t len) {
       appendReply((frames >> 7) & 0x7F);
       appendReply((frames >> 14) & 0x7F);
       for (uint8_t i = 0; i < 16; ++i) appendReply(present ? ((uint8_t)h.name[i] & 0x7F) : 0);
+      sendReply(port);
+      return;
+    }
+
+    case CMD_PANEL_GET: { // the panel's readings, for testing: screen address, battery, pots, stick
+      auto two = [](uint16_t v) { appendReply(v & 0x7F); appendReply((v >> 7) & 0x7F); };
+      beginReply(CMD_PANEL_DATA);
+      appendReply(refacePanel.oledAddress & 0x7F);
+      two(refacePanel.batteryMv < 0 ? 0 : (uint16_t)refacePanel.batteryMv);
+      two(refacePanel.velPot);
+      two(refacePanel.ceilingPot);
+      two(refacePanel.joyX);
+      two(refacePanel.joyY);
+      appendReply(refacePanel.stickLeft);
+      appendReply(refacePanel.spare);
+      appendReply((uint8_t)(refacePanel.octave + 2));
       sendReply(port);
       return;
     }

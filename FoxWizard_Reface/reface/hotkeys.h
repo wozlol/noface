@@ -13,6 +13,7 @@ enum : uint8_t {
   HK_OCT_UP,      // the keys an octave up, to +2
   HK_SPARE_NEXT,  // the Spare button's job: Looper, Panic, Sustain
   HK_BLUETOOTH,   // the Bluetooth button: tap adds devices, hold switches the radio, 10 s forgets
+  HK_STICK_LEFT,  // the stick's left half: CC11, or CC7 from the ceiling pot down
 };
 
 struct RefaceHotkey { uint8_t kind, type, a; const char *name; };
@@ -25,7 +26,7 @@ static const RefaceHotkey REFACE_HOTKEYS[37] = {
   {HK_MAIN, REFACE_ACT_LIVE_CHANNEL_STEP, 1, "Live Ch Up"},         // D#2
   {HK_MAIN, REFACE_ACT_PANIC, 0, "Panic"},                          // E2
   {HK_SPARE_NEXT, 0, 0, "Spare Button"},                            // F2
-  {HK_NONE, 0, 0, nullptr},                                         // F#2
+  {HK_STICK_LEFT, 0, 0, "Stick Left"},                              // F#2
   {HK_MAIN, REFACE_ACT_ECHO_TOGGLE, 0, "Echo On/Off"},              // G2
   {HK_MAIN, REFACE_ACT_ARP_DIV_STEP, 0, "Arp Slower"},              // G#2
   {HK_MAIN, REFACE_ACT_TAP_TEMPO, 0, "Tap Tempo"},                  // A2
@@ -62,3 +63,5 @@ static const RefaceHotkey REFACE_HOTKEYS[37] = {
 
 enum : uint8_t { SPARE_LOOPER = 0, SPARE_PANIC, SPARE_SUSTAIN, SPARE_COUNT };
 static const char *const REFACE_SPARE_NAMES[SPARE_COUNT] = {"Looper", "Panic", "Sustain"};
+enum : uint8_t { STICK_CC11 = 0, STICK_CC7, STICK_COUNT };
+static const char *const REFACE_STICK_NAMES[STICK_COUNT] = {"CC11", "CC7"};

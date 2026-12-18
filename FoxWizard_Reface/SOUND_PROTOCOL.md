@@ -50,5 +50,7 @@ Patchling decodes any audio file the browser can read, mixes to mono, resamples 
 | 0x56 | SAMPLE_CLEAR | ch | ACK, extra = ch. Removes every sample on the channel |
 | 0x57 | SAMPLE_INFO | ch, index | SAMPLE_INFO_DATA |
 | 0x58 | SAMPLE_INFO_DATA | ch, index, present 0/1, note, frames (3 bytes, low 7 bits first), name (16 bytes, zero padded) | |
+| 0x59 | PANEL_GET | none | PANEL_DATA |
+| 0x5A | PANEL_DATA | screen I2C address (0 none), battery mV, velocity pot, ceiling pot, stick X, stick Y (each 2 bytes, low 7 bits first, pots and stick raw 0-4095), Stick Left (0 CC11, 1 CC7), Spare job, octave + 2 | |
 
 One upload is open at a time. SAMPLE_BEGIN drops any half-sent one. Chunks go in order from 0, each waits for its ACK. A chunk is 128 PCM bytes, the last may be shorter. pack7 is the same as the main protocol: each group of up to 7 bytes is a byte of their top bits (bit j for byte j) then the 7 low bits of each.
