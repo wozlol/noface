@@ -1,0 +1,64 @@
+#pragma once
+
+// Shift + key: what each of the 37 keys does while Shift is on. Index 0 is C2, 36 is C5.
+// C2-B2 play and setup, C3-A3 Stutter (longest on the left), C4-C5 Looper (the Launchpad side column's order).
+
+#include <stdint.h>
+#include "reface.h"
+
+enum : uint8_t {
+  HK_NONE = 0,
+  HK_MAIN,        // a main brain action: type and a as the mapper's
+  HK_OCT_DOWN,    // the keys an octave down, to -2
+  HK_OCT_UP,      // the keys an octave up, to +2
+  HK_SPARE_NEXT,  // the Spare button's job: Looper, Panic, Sustain
+  HK_BLUETOOTH,   // the Bluetooth button: tap adds devices, hold switches the radio, 10 s forgets
+};
+
+struct RefaceHotkey { uint8_t kind, type, a; const char *name; };
+
+static const RefaceHotkey REFACE_HOTKEYS[37] = {
+  // C2 octave: play and setup
+  {HK_OCT_DOWN, 0, 0, "Octave Down"},                               // C2
+  {HK_MAIN, REFACE_ACT_LIVE_CHANNEL_STEP, 0, "Live Ch Down"},       // C#2
+  {HK_OCT_UP, 0, 0, "Octave Up"},                                   // D2
+  {HK_MAIN, REFACE_ACT_LIVE_CHANNEL_STEP, 1, "Live Ch Up"},         // D#2
+  {HK_MAIN, REFACE_ACT_PANIC, 0, "Panic"},                          // E2
+  {HK_SPARE_NEXT, 0, 0, "Spare Button"},                            // F2
+  {HK_NONE, 0, 0, nullptr},                                         // F#2
+  {HK_MAIN, REFACE_ACT_ECHO_TOGGLE, 0, "Echo On/Off"},              // G2
+  {HK_MAIN, REFACE_ACT_ARP_DIV_STEP, 0, "Arp Slower"},              // G#2
+  {HK_MAIN, REFACE_ACT_TAP_TEMPO, 0, "Tap Tempo"},                  // A2
+  {HK_MAIN, REFACE_ACT_ARP_DIV_STEP, 1, "Arp Faster"},              // A#2
+  {HK_BLUETOOTH, 0, 0, "Bluetooth"},                                // B2
+  // C3 octave: Stutter while held
+  {HK_MAIN, REFACE_ACT_STUTTER_LENGTH, 5, "Stutter 4 Bars"},        // C3
+  {HK_NONE, 0, 0, nullptr},                                         // C#3
+  {HK_MAIN, REFACE_ACT_STUTTER_LENGTH, 4, "Stutter 2 Bars"},        // D3
+  {HK_NONE, 0, 0, nullptr},                                         // D#3
+  {HK_MAIN, REFACE_ACT_STUTTER_LENGTH, 3, "Stutter 1 Bar"},         // E3
+  {HK_MAIN, REFACE_ACT_STUTTER_LENGTH, 2, "Stutter 1/2 Bar"},       // F3
+  {HK_NONE, 0, 0, nullptr},                                         // F#3
+  {HK_MAIN, REFACE_ACT_STUTTER_LENGTH, 1, "Stutter 1/4 Bar"},       // G3
+  {HK_NONE, 0, 0, nullptr},                                         // G#3
+  {HK_MAIN, REFACE_ACT_STUTTER_LENGTH, 0, "Stutter 1/8 Bar"},       // A3
+  {HK_NONE, 0, 0, nullptr},                                         // A#3
+  {HK_NONE, 0, 0, nullptr},                                         // B3
+  // C4 octave: Looper
+  {HK_MAIN, REFACE_ACT_LOOPER, REFACE_LOOP_PLAY_ARM_REC, "Play/Arm/Rec"},       // C4
+  {HK_NONE, 0, 0, nullptr},                                                    // C#4
+  {HK_MAIN, REFACE_ACT_LOOPER, REFACE_LOOP_STOP_CLEAR_UNDO, "Stop/Clear/Undo"}, // D4
+  {HK_NONE, 0, 0, nullptr},                                                    // D#4
+  {HK_MAIN, REFACE_ACT_LOOPER, REFACE_LOOP_UN_OVERDUB, "Layer Undo"},          // E4
+  {HK_MAIN, REFACE_ACT_LOOPER, REFACE_LOOP_RE_OVERDUB, "Layer Redo"},          // F4
+  {HK_NONE, 0, 0, nullptr},                                                    // F#4
+  {HK_MAIN, REFACE_ACT_LOOPER, REFACE_LOOP_HALF, "Loop Half"},                 // G4
+  {HK_NONE, 0, 0, nullptr},                                                    // G#4
+  {HK_MAIN, REFACE_ACT_LOOPER, REFACE_LOOP_DOUBLE, "Loop Double"},             // A4
+  {HK_NONE, 0, 0, nullptr},                                                    // A#4
+  {HK_MAIN, REFACE_ACT_LOOPER, REFACE_LOOP_NOTE_DELETE, "Note Delete"},        // B4
+  {HK_MAIN, REFACE_ACT_LOOPER, REFACE_LOOP_BUTTON, "Looper Button"},           // C5
+};
+
+enum : uint8_t { SPARE_LOOPER = 0, SPARE_PANIC, SPARE_SUSTAIN, SPARE_COUNT };
+static const char *const REFACE_SPARE_NAMES[SPARE_COUNT] = {"Looper", "Panic", "Sustain"};

@@ -587,6 +587,7 @@ void refaceSysex(uint8_t port, uint8_t cmd, const uint8_t *p, uint8_t len) {
 }
 
 void refaceFactoryReset() {
+  refaceKeybedFactoryReset();
   uploadDrop();
   for (uint8_t ch = 0; ch < REFACE_SOUND_CHANNELS; ++ch) {
     for (uint8_t i = 0; i < REFACE_SAMPLES_PER_CHANNEL; ++i) {

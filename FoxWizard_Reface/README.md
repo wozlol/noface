@@ -15,8 +15,8 @@ The FoxWizard router, Bluetooth side and a 4 channel sound engine on one ESP32-S
 | USB Device | the USB port while USB Port is Device |
 | Bluetooth-side USB port, 2 USB devices | the same USB port while USB Port is Host |
 | Front button | the FW button cell in the keybed matrix |
-| Bluetooth button | the Bluetooth button cell in the keybed matrix |
-| Activity lights, Bluetooth light | none |
+| Bluetooth button | Shift + B2 |
+| Activity lights, Bluetooth light | none. A 0.91" OLED shows Shift, the octave, the Spare button's job and each Shift + key |
 
 ## Behavior That Differs From A Hella
 
@@ -25,7 +25,7 @@ The FoxWizard router, Bluetooth side and a 4 channel sound engine on one ESP32-S
 | USB Port when new and after Factory Reset | Device, so a computer reaches it over USB. On Host, Patchling connects over Bluetooth |
 | Changing USB Port | the whole keyboard restarts |
 | Firmware Update in Patchling | refused for the main brain and both sides. Flash the build by hand |
-| Factory Reset | also returns Sound 1-4 to the factory table and deletes every sample |
+| Factory Reset | also returns Sound 1-4 to the factory table, deletes every sample and sets the Spare button to Looper |
 | Sleep with the radio off | never |
 | USB Host 5-7 | free for BLE Hosts and the 2 USB devices, as on a Hella |
 
@@ -35,6 +35,7 @@ The FoxWizard router, Bluetooth side and a 4 channel sound engine on one ESP32-S
 |---|---|---|---|
 | loopTask | 1 | 1 | main brain `setup()` and `loop()`, watched by the task watchdog at 4 s |
 | keybed | 1 | 2 | scan, about 0.45 ms, then sleeps 1 ms |
+| oled | 0 | 1 | redraws on a change, saves the Spare button's job |
 | bt | 0 | 5 | Bluetooth side `setup()` and `loop()` |
 | sound | 0 | 4 | link to the main brain, AMY render, I2S write, sample loads |
 
@@ -45,8 +46,8 @@ The FoxWizard router, Bluetooth side and a 4 channel sound engine on one ESP32-S
 | Looper, note stacks, stutter history, echo engine, pending table, Bluetooth peers, link rings | PSRAM (`REFACE_PSRAM`, `refacePsram`) |
 | AMY events, oscillators, synth state, delay lines, samples, SysEx | PSRAM, AMYboard's caps |
 | AMY render blocks | internal |
-| Static internal RAM | 163,568 of 327,680 bytes |
-| App | 1,290,883 of 3,145,728 bytes |
+| Static internal RAM | 165,992 of 327,680 bytes |
+| App | 1,330,799 of 3,145,728 bytes |
 
 ## Sound Engine
 
@@ -61,13 +62,44 @@ Spec and SysEx: `SOUND_PROTOCOL.md`. Patchling shows the Sound row only for a un
 | Files | `/snd/cS_II.pcm` on LittleFS (`ffat` partition), 32 byte header `RFS1` |
 | Settings | NVS `rfsnd` / `cfg` |
 
+## Panel
+
+| Button | Board pin | Job |
+|---|---|---|
+| FW | 9 | the FoxWizard button, Button Action in Patchling |
+| Shift | 3 | held: Shift. Two taps: Shift locked until the next press |
+| Spare | 8 | Looper (one-button looper), Panic or Sustain (CC64 on channel 1). Shift + F2 steps through them, saved |
+
+Each button: one leg to board pin 38, the other to a 1N4148's black band, its plain end to the sense pin. OLED: SSD1306 128x32, SDA 44, SCL 21, 3V3.
+
+## Shift + Key
+
+| Key | Action | Key | Action |
+|---|---|---|---|
+| C2 | Octave Down, to -2 | C3 | Stutter 4 Bars, while held |
+| C#2 | Live Ch Down | D3 | Stutter 2 Bars |
+| D2 | Octave Up, to +2 | E3 | Stutter 1 Bar |
+| D#2 | Live Ch Up | F3 | Stutter 1/2 Bar |
+| E2 | Panic | G3 | Stutter 1/4 Bar |
+| F2 | Spare Button job | A3 | Stutter 1/8 Bar |
+| G2 | Echo On/Off | C4 | Looper Play/Arm/Rec |
+| G#2 | Arp Slower | D4 | Looper Stop/Clear/Undo |
+| A2 | Tap Tempo | E4 | Layer Undo |
+| A#2 | Arp Faster | F4 | Layer Redo |
+| B2 | Bluetooth button: tap, hold, 10 s | G4 | Loop Half |
+| | | A4 | Loop Double |
+| | | B4 | Note Delete, while held |
+| | | C5 | Looper Button |
+
+Live Ch and Arp act on every route whose input takes TRS/DIN In channel 1. The table is `reface/hotkeys.h`. The octave starts at 0 every power on.
+
 ## Switches (`reface/reface_config.h`)
 
 | Switch | Default | Effect |
 |---|---|---|
 | `REFACE_JOYSTICK` | 0 | 1 sends CC1, CC11 and Pitch Bend from the stick on GPIO12 and 13 |
 | `REFACE_VELOCITY_POT` | 0 | 1 lifts velocity toward 127 by the pot on GPIO10 |
-| `REFACE_CELL_*` | Play 2, Stop 3, FW 0, Bluetooth 4 | MK index of each BK0 button cell, -1 leaves it out |
+| `REFACE_CELL_*` | FW 0, Shift 2, Spare 3 | MK index of each BK0 button cell, -1 leaves it out |
 
 ## Build
 
@@ -76,7 +108,7 @@ Spec and SysEx: `SOUND_PROTOCOL.md`. Patchling shows the Sound row only for a un
 | Build | `FoxWizard_Reface/build_reface.sh` (sandbox off) |
 | Output | `~/Projects/reface_jr/build/out/FoxWizard_Reface.ino.merged.bin` |
 | Flash | hold BOOT, plug the USB port in, then `esptool.py --chip esp32s3 write_flash 0x0 ~/Projects/reface_jr/build/out/FoxWizard_Reface.ino.merged.bin` |
-| Libraries | arduino-esp32 3.3.10, NimBLE-Arduino 2.3.7, AMY Synthesizer 1.2.171 |
+| Libraries | arduino-esp32 3.3.10, NimBLE-Arduino 2.3.7, AMY Synthesizer 1.2.171, U8g2 2.34.22 |
 | Board | ESP32S3 Dev Module, USB-OTG (TinyUSB), CDC On Boot Disabled, 16MB, OPI PSRAM, 16M Flash (3MB APP/9.9MB FATFS), Debug None |
 
 The script copies `FoxWizard_Main.ino` in as the sketch, runs Arduino's preprocess on `FoxWizard_Bluetooth.ino` for its prototypes and wraps it in `namespace bt` as `src/bt/bt_side.cpp`. Every change to the shared sketches is under `#ifdef FW_REFACE`. The RP2040 main build is byte for byte the same as before.

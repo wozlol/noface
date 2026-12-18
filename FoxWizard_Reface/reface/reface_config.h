@@ -16,12 +16,17 @@ constexpr float REFACE_VEL_CALIBRATION = 478.0f; // MIDI = this - 100 * log10(mi
 constexpr uint32_t REFACE_VEL_SLOWEST_US = 60000;
 constexpr uint8_t REFACE_KEY_CHANNEL = 0;        // MIDI channel 1
 
-// ---- Panel buttons, each in a free BK0 cell: one leg to board pin 38, the other through a 1N4148 (anode on the sense side) ------
-// The value is the MK index, board pin in the comment. -1 leaves a button out.
-constexpr int REFACE_CELL_PLAY = 2;      // board pin 3. Sends MIDI Start on the keyboard's input
-constexpr int REFACE_CELL_STOP = 3;      // board pin 8. Sends MIDI Stop on the keyboard's input
-constexpr int REFACE_CELL_FW = 0;        // board pin 9. The FoxWizard button, Button Action in Patchling
-constexpr int REFACE_CELL_BLUETOOTH = 4; // board pin 18. The Bluetooth button: tap adds devices, hold switches the radio, 10 s forgets
+// ---- Panel buttons, each in a free BK0 cell: one leg to board pin 38, the other to a 1N4148's black band, its plain end to the
+// sense pin. The value is the MK index, board pin in the comment. -1 leaves a button out.
+constexpr int REFACE_CELL_FW = 0;    // board pin 9. The FoxWizard button, Button Action in Patchling
+constexpr int REFACE_CELL_SHIFT = 2; // board pin 3. Held: Shift. Two taps: Shift stays on until the next press
+constexpr int REFACE_CELL_SPARE = 3; // board pin 8. Looper, Panic or Sustain, picked with Shift + F2
+constexpr uint32_t REFACE_SHIFT_TAP_MS = 300;    // a press shorter than this with no key used is a tap
+constexpr uint32_t REFACE_SHIFT_DOUBLE_MS = 400; // the second tap within this after the first locks Shift
+
+// ---- OLED, 0.91" SSD1306 128x32 on I2C ---------------------------------------------------------------------------------------
+constexpr int REFACE_OLED_SDA_PIN = 44;
+constexpr int REFACE_OLED_SCL_PIN = 21;
 
 // ---- Joystick and velocity pot. Off until wired: a floating ADC pin would send a stream of changes ------------------------------
 #ifndef REFACE_JOYSTICK

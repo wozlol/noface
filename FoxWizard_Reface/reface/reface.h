@@ -21,3 +21,29 @@ int refaceKeybedRead();             // next MIDI byte from the keys, -1 when non
 int refaceKeybedAvailable();
 void refaceSoundStart();
 void refaceBtStart();
+void refaceOledStart();
+void refaceKeybedFactoryReset();    // the Spare button back to Looper
+
+// Shift + key actions for the main brain, the mapper's own numbers. FoxWizard_Main.ino checks them against its enums.
+enum : uint8_t {
+  REFACE_ACT_LOOPER = 11, REFACE_ACT_TAP_TEMPO = 12, REFACE_ACT_LIVE_CHANNEL_STEP = 13, REFACE_ACT_ARP_DIV_STEP = 14,
+  REFACE_ACT_STUTTER_LENGTH = 15, REFACE_ACT_ECHO_TOGGLE = 17, REFACE_ACT_PANIC = 22,
+};
+enum : uint8_t {
+  REFACE_LOOP_BUTTON = 0, REFACE_LOOP_PLAY_ARM_REC = 1, REFACE_LOOP_STOP_CLEAR_UNDO = 2, REFACE_LOOP_UN_OVERDUB = 10,
+  REFACE_LOOP_RE_OVERDUB = 11, REFACE_LOOP_DOUBLE = 12, REFACE_LOOP_HALF = 13, REFACE_LOOP_NOTE_DELETE = 14,
+};
+bool refaceHotkeyPop(uint8_t &type, uint8_t &a, bool &down); // main loop: the next Shift + key action, false when none
+
+// What the OLED shows, written by the keybed task.
+enum : uint8_t { SHIFT_OFF = 0, SHIFT_HELD, SHIFT_LOCKED };
+struct RefacePanel {
+  volatile int8_t octave;       // -2 to +2
+  volatile uint8_t spare;       // SPARE_* in hotkeys.h
+  volatile uint8_t shift;       // SHIFT_*
+  volatile uint8_t lastKey;     // the last Shift + key, index into REFACE_HOTKEYS, 0xFF none
+  volatile uint32_t lastAtMs;
+  volatile uint32_t changes;    // counts up on every change, so the OLED redraws only then
+  volatile bool spareDirty;     // the Spare button's job changed and is not saved yet
+};
+extern RefacePanel refacePanel;

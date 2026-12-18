@@ -130,6 +130,7 @@ void refaceBegin() {
   refaceKeybedStart();
   refaceSoundStart();
   refaceBtStart();
+  refaceOledStart();
 }
 
 namespace bt {

@@ -6,13 +6,19 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
+#include <Preferences.h>
+
 #include "reface.h"
 #include "reface_config.h"
 #include "reface_pipe.h"
+#include "hotkeys.h"
+
+RefacePanel refacePanel = {0, SPARE_LOOPER, SHIFT_OFF, 0xFF, 0, 0, false};
 
 namespace {
 
 RefaceRing<1024> keyBytes; // keybed task writes, the main loop reads
+RefaceRing<128> hotBytes;  // Shift + key actions, 3 bytes each: type, a, down
 
 enum KeyState : uint8_t { KEY_IDLE, KEY_ARMED, KEY_ON };
 KeyState keyState[7][6];
@@ -20,6 +26,23 @@ uint32_t armedAt[7][6];
 bool restingMap[7][12];
 volatile bool cellDown[12]; // BK0 panel cells, by MK index
 volatile bool cellResting[12];
+uint8_t sentNote[7][6];    // the note a held key sent, so its Note Off matches after an octave change
+bool keyHot[7][6];         // a held key that went down with Shift on: its release is the hotkey's, not a Note Off
+volatile bool btHeld = false;
+
+// Shift: held, or locked by two taps until the next press.
+bool shiftHeld = false, shiftLocked = false, shiftSwallow = false, shiftUsed = false;
+uint32_t shiftPressAt = 0, shiftTapAt = 0;
+uint8_t spareDownJob = SPARE_LOOPER; // the Spare button's release goes with the job it was pressed in
+
+bool shiftOn() { return shiftHeld || shiftLocked; }
+
+void panelChanged() { refacePanel.changes = refacePanel.changes + 1; }
+
+void showShift() {
+  refacePanel.shift = shiftLocked ? SHIFT_LOCKED : shiftHeld ? SHIFT_HELD : SHIFT_OFF;
+  panelChanged();
+}
 
 void strobeIdle() {
   for (int bk = 0; bk < 7; bk++) digitalWrite(REFACE_BK_PINS[bk], HIGH);
@@ -60,28 +83,107 @@ int velocityFor(uint32_t dt) {
   return v;
 }
 
+void mainAction(uint8_t type, uint8_t a, bool down) {
+  if (hotBytes.space() < 3) return;
+  hotBytes.push(type);
+  hotBytes.push(a);
+  hotBytes.push(down ? 1 : 0);
+}
+
+void sendSustain(bool down) {
+  const uint8_t m[3] = {(uint8_t)(0xB0 | REFACE_KEY_CHANNEL), 64, (uint8_t)(down ? 127 : 0)};
+  sendBytes(m, 3);
+}
+
+void hotkey(int k, bool down) {
+  if (k < 0 || k >= 37) return;
+  const RefaceHotkey &h = REFACE_HOTKEYS[k];
+  switch (h.kind) {
+    case HK_MAIN: mainAction(h.type, h.a, down); break;
+    case HK_OCT_DOWN: if (down && refacePanel.octave > -2) refacePanel.octave = refacePanel.octave - 1; break;
+    case HK_OCT_UP: if (down && refacePanel.octave < 2) refacePanel.octave = refacePanel.octave + 1; break;
+    case HK_SPARE_NEXT:
+      if (down) {
+        refacePanel.spare = (refacePanel.spare + 1) % SPARE_COUNT;
+        refacePanel.spareDirty = true;
+      }
+      break;
+    case HK_BLUETOOTH: btHeld = down; break;
+    default: break;
+  }
+  if (down && h.kind != HK_NONE) {
+    refacePanel.lastKey = (uint8_t)k;
+    refacePanel.lastAtMs = millis();
+  }
+  panelChanged();
+}
+
 void noteOn(int bk, int position, int velocity) {
-  const int note = noteNumber(bk, position);
-  if (note < 0) return;
+  const int key = noteNumber(bk, position);
+  if (key < 0) return;
+  if (shiftOn()) {
+    keyHot[bk][position] = true;
+    shiftUsed = true;
+    hotkey(key - REFACE_LOWEST_NOTE, true);
+    return;
+  }
+  keyHot[bk][position] = false;
+  const int note = constrain(key + 12 * refacePanel.octave, 0, 127);
+  sentNote[bk][position] = (uint8_t)note;
   const uint8_t m[3] = {(uint8_t)(0x90 | REFACE_KEY_CHANNEL), (uint8_t)note, (uint8_t)velocity};
   sendBytes(m, 3);
 }
 
 void noteOff(int bk, int position) {
-  const int note = noteNumber(bk, position);
-  if (note < 0) return;
-  const uint8_t m[3] = {(uint8_t)(0x80 | REFACE_KEY_CHANNEL), (uint8_t)note, 0};
+  const int key = noteNumber(bk, position);
+  if (key < 0) return;
+  if (keyHot[bk][position]) {
+    keyHot[bk][position] = false;
+    hotkey(key - REFACE_LOWEST_NOTE, false);
+    return;
+  }
+  const uint8_t m[3] = {(uint8_t)(0x80 | REFACE_KEY_CHANNEL), sentNote[bk][position], 0};
   sendBytes(m, 3);
 }
 
+void onShift(bool down) {
+  const uint32_t now = millis();
+  if (down) {
+    shiftHeld = true;
+    shiftPressAt = now;
+    shiftUsed = false;
+    if (shiftLocked) {
+      shiftLocked = false; // this press ends the lock, and works as a held Shift until released
+      shiftSwallow = true;
+    } else if (shiftTapAt && now - shiftTapAt < REFACE_SHIFT_DOUBLE_MS) {
+      shiftLocked = true;
+      shiftSwallow = true;
+    }
+    shiftTapAt = 0;
+  } else {
+    shiftHeld = false;
+    if (!shiftSwallow && !shiftUsed && now - shiftPressAt < REFACE_SHIFT_TAP_MS) shiftTapAt = now | 1;
+    shiftSwallow = false;
+  }
+  showShift();
+}
+
+void onSpare(bool down) {
+  if (down) spareDownJob = refacePanel.spare;
+  switch (spareDownJob) {
+    case SPARE_LOOPER: mainAction(REFACE_ACT_LOOPER, REFACE_LOOP_BUTTON, down); break;
+    case SPARE_PANIC: if (down) mainAction(REFACE_ACT_PANIC, 0, true); break;
+    case SPARE_SUSTAIN: sendSustain(down); break;
+  }
+}
+
 void onCellEdge(int mk, bool down) {
-  if (!down) return;
-  if (mk == REFACE_CELL_PLAY) { const uint8_t m = 0xFA; sendBytes(&m, 1); }
-  if (mk == REFACE_CELL_STOP) { const uint8_t m = 0xFC; sendBytes(&m, 1); }
+  if (mk == REFACE_CELL_SHIFT) onShift(down);
+  if (mk == REFACE_CELL_SPARE) onSpare(down);
 }
 
 bool isCell(int mk) {
-  return mk == REFACE_CELL_PLAY || mk == REFACE_CELL_STOP || mk == REFACE_CELL_FW || mk == REFACE_CELL_BLUETOOTH;
+  return mk >= 0 && (mk == REFACE_CELL_FW || mk == REFACE_CELL_SHIFT || mk == REFACE_CELL_SPARE);
 }
 
 #if REFACE_JOYSTICK
@@ -198,6 +300,13 @@ void keybedTask(void *) {
 }  // namespace
 
 void refaceKeybedStart() {
+  {
+    Preferences p;
+    p.begin("rfkey", true);
+    const uint8_t spare = p.getUChar("spare", SPARE_LOOPER);
+    p.end();
+    refacePanel.spare = spare < SPARE_COUNT ? spare : SPARE_LOOPER;
+  }
   for (int bk = 0; bk < 7; bk++) pinMode(REFACE_BK_PINS[bk], OUTPUT);
   for (int mk = 0; mk < 12; mk++) pinMode(REFACE_MK_PINS[mk], INPUT_PULLUP);
   strobeIdle();
@@ -221,4 +330,22 @@ int refaceKeybedAvailable() { return (int)keyBytes.count(); }
 int refaceKeybedRead() { return keyBytes.pop(); }
 bool refaceKeybedCell(int mk) { return mk >= 0 && mk < 12 && cellDown[mk]; }
 bool refaceFwButtonLevel() { return refaceKeybedCell(REFACE_CELL_FW) ? LOW : HIGH; }
-bool reface_bt_button_low() { return refaceKeybedCell(REFACE_CELL_BLUETOOTH); }
+bool reface_bt_button_low() { return btHeld; } // Shift + B2
+
+bool refaceHotkeyPop(uint8_t &type, uint8_t &a, bool &down) {
+  if (hotBytes.count() < 3) return false;
+  type = (uint8_t)hotBytes.pop();
+  a = (uint8_t)hotBytes.pop();
+  down = hotBytes.pop() != 0;
+  return true;
+}
+
+void refaceKeybedFactoryReset() {
+  Preferences p;
+  p.begin("rfkey", false);
+  p.clear();
+  p.end();
+  refacePanel.spare = SPARE_LOOPER;
+  refacePanel.spareDirty = false;
+  panelChanged();
+}

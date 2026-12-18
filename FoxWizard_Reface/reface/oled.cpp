@@ -1,0 +1,87 @@
+// The 0.91" OLED: Shift's state, the octave, the Spare button's job and the last Shift + key. Its own low task on core 0, so an
+// I2C transfer never holds up the keys or the sound. Also saves the Spare button's job, off the keybed task.
+
+#include <Arduino.h>
+#include <Preferences.h>
+#include <U8g2lib.h>
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+
+#include "reface.h"
+#include "reface_config.h"
+#include "hotkeys.h"
+
+namespace {
+
+U8G2_SSD1306_128X32_UNIVISION_F_HW_I2C oled(U8G2_R0, U8X8_PIN_NONE, REFACE_OLED_SCL_PIN, REFACE_OLED_SDA_PIN);
+
+constexpr uint32_t LAST_SHOWN_MS = 2000; // how long a Shift + key's name stays up
+
+// Where the Shift + keys are, shown while Shift is on.
+const char *const GROUP_LINES[2] = {"C2 Oct Ch Panic Spare", "C3 Stutter  C4 Looper"};
+
+void draw() {
+  const uint32_t now = millis();
+  const RefacePanel p = {refacePanel.octave, refacePanel.spare, refacePanel.shift, refacePanel.lastKey, refacePanel.lastAtMs, 0, false};
+  char top[24];
+  oled.clearBuffer();
+  oled.setFont(u8g2_font_6x10_tf);
+  const char *mode = p.shift == SHIFT_LOCKED ? "Shift Locked" : p.shift == SHIFT_HELD ? "Shift" : "FoxWizard";
+  oled.drawStr(0, 9, mode);
+  snprintf(top, sizeof(top), "Oct %+d", (int)p.octave);
+  oled.drawStr(128 - oled.getStrWidth(top), 9, top);
+  const bool recent = p.lastKey < 37 && now - p.lastAtMs < LAST_SHOWN_MS && REFACE_HOTKEYS[p.lastKey].name;
+  if (recent) {
+    oled.setFont(u8g2_font_7x13B_tf);
+    const RefaceHotkey &h = REFACE_HOTKEYS[p.lastKey];
+    if (h.kind == HK_SPARE_NEXT) {
+      char line[24];
+      snprintf(line, sizeof(line), "Spare: %s", REFACE_SPARE_NAMES[p.spare % SPARE_COUNT]);
+      oled.drawStr(0, 28, line);
+    } else {
+      oled.drawStr(0, 28, h.name);
+    }
+  } else if (p.shift != SHIFT_OFF) {
+    oled.drawStr(0, 20, GROUP_LINES[0]);
+    oled.drawStr(0, 31, GROUP_LINES[1]);
+  } else {
+    char line[24];
+    snprintf(line, sizeof(line), "Spare: %s", REFACE_SPARE_NAMES[p.spare % SPARE_COUNT]);
+    oled.drawStr(0, 20, line);
+    oled.drawStr(0, 31, "Shift x2 Locks");
+  }
+  oled.sendBuffer();
+}
+
+void saveSpare() {
+  refacePanel.spareDirty = false;
+  Preferences prefs;
+  prefs.begin("rfkey", false);
+  prefs.putUChar("spare", refacePanel.spare);
+  prefs.end();
+}
+
+void oledTask(void *) {
+  oled.setBusClock(400000);
+  oled.begin();
+  uint32_t shownChanges = 0xFFFFFFFF, shownAt = 0;
+  bool nameUp = false;
+  for (;;) {
+    const uint32_t now = millis();
+    const uint32_t changes = refacePanel.changes;
+    // Redraw on a change, and once when a Shift + key's name times out.
+    const bool nameDue = nameUp && now - refacePanel.lastAtMs >= LAST_SHOWN_MS;
+    if (changes != shownChanges || nameDue) {
+      shownChanges = changes;
+      shownAt = now;
+      nameUp = refacePanel.lastKey < 37 && now - refacePanel.lastAtMs < LAST_SHOWN_MS;
+      draw();
+    }
+    if (refacePanel.spareDirty && now - shownAt > 1000) saveSpare(); // a burst of presses saves once
+    vTaskDelay(pdMS_TO_TICKS(20));
+  }
+}
+
+}  // namespace
+
+void refaceOledStart() { xTaskCreatePinnedToCore(oledTask, "oled", 4096, nullptr, 1, nullptr, 0); }

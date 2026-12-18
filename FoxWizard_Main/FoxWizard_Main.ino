@@ -5083,6 +5083,41 @@ void runAction(uint16_t routeIndex, const MapAction &act, uint8_t phase, uint8_t
   flushPending();
 }
 
+#ifdef FW_REFACE
+// The keyboard's Shift + key actions and its Spare button. Looper, Stutter, Panic, Echo and Tap Tempo act once, Live Channel
+// and Arp speed act on every route the keys reach (TRS/DIN In, channel 1).
+static_assert(ACT_LOOPER == REFACE_ACT_LOOPER && ACT_TAP_TEMPO == REFACE_ACT_TAP_TEMPO && ACT_LIVE_CHANNEL_STEP == REFACE_ACT_LIVE_CHANNEL_STEP &&
+              ACT_ARP_DIV_STEP == REFACE_ACT_ARP_DIV_STEP && ACT_STUTTER_LENGTH == REFACE_ACT_STUTTER_LENGTH &&
+              ACT_ECHO_TOGGLE == REFACE_ACT_ECHO_TOGGLE && ACT_PANIC == REFACE_ACT_PANIC, "reface.h action numbers");
+static_assert(LOOP_ACT_BUTTON == REFACE_LOOP_BUTTON && LOOP_ACT_PLAY_ARM_REC == REFACE_LOOP_PLAY_ARM_REC &&
+              LOOP_ACT_STOP_CLEAR_UNDO == REFACE_LOOP_STOP_CLEAR_UNDO && LOOP_ACT_UN_OVERDUB == REFACE_LOOP_UN_OVERDUB &&
+              LOOP_ACT_RE_OVERDUB == REFACE_LOOP_RE_OVERDUB && LOOP_ACT_DOUBLE == REFACE_LOOP_DOUBLE &&
+              LOOP_ACT_HALF == REFACE_LOOP_HALF && LOOP_ACT_NOTE_DELETE == REFACE_LOOP_NOTE_DELETE, "reface.h looper numbers");
+
+void refaceServiceHotkeys() {
+  uint8_t type, a;
+  bool down;
+  while (refaceHotkeyPop(type, a, down)) {
+    switch (type) {
+      case ACT_LOOPER: looperAction(a, down); break;
+      case ACT_STUTTER_LENGTH: if (a < STUTTER_LENGTH_PRESETS) stutterPress(ARP_SQUARES + 1 + a, down); break;
+      case ACT_PANIC: if (down) sendPanic(); break;
+      case ACT_ECHO_TOGGLE: if (down) echoOff = !echoOff; break;
+      case ACT_TAP_TEMPO: if (down) tapTempo(); break;
+      default: {
+        const MapAction act{type, a, 0, 0};
+        for (uint16_t i = 0; i < routeCount; ++i) {
+          bool toggle = false;
+          if (routeAcceptsSource(routes[i], DEV_TRS, 0)) runAction(i, act, down ? PHASE_PRESS : PHASE_RELEASE, 127, toggle, false);
+        }
+        break;
+      }
+    }
+  }
+  flushPending();
+}
+#endif
+
 bool handleNoteMap(uint16_t routeIndex, bool isNoteOn, uint8_t note, uint8_t velocity) {
   if (!(routes[routeIndex].features & FEATURE_NOTE_TO_CC)) return false;
   for (uint8_t e = 0; e < MAP_ENTRIES; ++e) {
@@ -8394,6 +8429,9 @@ void loop() {
   serviceStuckNoteGuard();
   serviceBle();
   serviceButton();
+#ifdef FW_REFACE
+  refaceServiceHotkeys();
+#endif
   servicePresets(); // after every input of this pass, before anything that reads the routes
   servicePresetImage();
   servicePresetNames();
