@@ -69,6 +69,7 @@ struct RefacePanel {
   volatile uint8_t keyChannel;  // 0-15, the channel the keys send on, moved by Live Ch when no route takes them
   volatile int16_t stickValue;
   volatile uint8_t guidePage;   // 0-2, the Guide page shown while Shift is on
+  volatile uint8_t usbSwitching; // 0, 1 restarting as Device, 2 restarting as Host
 };
 constexpr uint8_t REFACE_SHOW_FW = 40, REFACE_SHOW_SPARE = 41, REFACE_SHOW_STICK = 42, REFACE_SHOW_LIVE_CH = 43; // lastKey values past the 37 keys
 enum : uint8_t { STICK_SHOW_MOD = 0, STICK_SHOW_EXP, STICK_SHOW_VOL, STICK_SHOW_BEND };

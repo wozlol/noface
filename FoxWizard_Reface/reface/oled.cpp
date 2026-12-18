@@ -17,6 +17,7 @@ namespace {
 U8G2_SSD1306_128X32_UNIVISION_F_HW_I2C oled(U8G2_R0, U8X8_PIN_NONE, REFACE_OLED_SCL_PIN, REFACE_OLED_SDA_PIN);
 
 constexpr uint32_t LAST_SHOWN_MS = 2000; // how long a Shift + key's name stays up
+constexpr uint32_t GUIDE_STEP_MS = 2000; // how long each Guide page shows while Shift is on
 
 
 // The looper as tape machines show it, top left: a filled circle recording or overdubbing, a triangle playing, an open circle armed,
@@ -68,6 +69,7 @@ void lastName(char *out, size_t n) {
   else if (h.kind == HK_STICK_LEFT) snprintf(out, n, "Stick: %s", REFACE_STICK_NAMES[refacePanel.stickLeft % STICK_COUNT]);
   else if (h.kind == HK_OCT_DOWN || h.kind == HK_OCT_UP) snprintf(out, n, "Octave %+d", (int)refacePanel.octave);
   else if (h.kind == HK_GUIDE) out[0] = 0; // the page itself shows
+  else if (h.kind == HK_USB_ROLE) snprintf(out, n, refaceUsbIsDevice() ? "Hold: USB Host" : "Hold: USB Device");
   else if (h.kind == HK_MAIN && h.type == REFACE_ACT_BPM) snprintf(out, n, "BPM %u", (unsigned)refacePanel.bpm);
   else if (h.kind == HK_MAIN && h.type == REFACE_ACT_BARS) {
     if (refacePanel.loopBars == 0) snprintf(out, n, "Bars: Free");
@@ -83,7 +85,11 @@ void draw() {
   char line[32], name[32];
   lastName(name, sizeof(name));
   oled.clearBuffer();
-  if (refacePanel.shift == SHIFT_OFF) {
+  if (refacePanel.usbSwitching) {
+    oled.setFont(u8g2_font_6x10_tf);
+    oled.drawStr(0, 12, refacePanel.usbSwitching == 2 ? "USB Host" : "USB Device");
+    oled.drawStr(0, 26, "Restarting...");
+  } else if (refacePanel.shift == SHIFT_OFF) {
     drawLoopSymbol();
     oled.setFont(u8g2_font_6x10_tf);
     const uint8_t bars = refacePanel.loopBars;
@@ -154,6 +160,15 @@ void oledTask(void *) {
     const uint32_t changes = refacePanel.changes;
     // Redraw on a change, and once when a Shift + key's name times out.
     const bool nameDue = nameUp && now - refacePanel.lastAtMs >= LAST_SHOWN_MS;
+    // While Shift is on the Guide steps to the next octave every 2 s, from C2 each time Shift goes on.
+    static uint32_t pageAt = 0;
+    static uint8_t lastShift = SHIFT_OFF;
+    if (refacePanel.shift != lastShift) { lastShift = refacePanel.shift; pageAt = now; }
+    if (refacePanel.shift != SHIFT_OFF && now - pageAt >= GUIDE_STEP_MS) {
+      pageAt = now;
+      refacePanel.guidePage = (refacePanel.guidePage + 1) % 3;
+      refacePanel.changes = refacePanel.changes + 1;
+    }
     if (changes != shownChanges || nameDue) {
       shownChanges = changes;
       shownAt = now;

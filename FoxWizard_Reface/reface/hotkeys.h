@@ -15,6 +15,7 @@ enum : uint8_t {
   HK_BLUETOOTH,   // the Bluetooth button: tap adds devices, hold switches the radio, 10 s forgets
   HK_STICK_LEFT,  // the stick's CC11 or CC7 side
   HK_GUIDE,       // the next Guide page
+  HK_USB_ROLE,    // held 2 s: the USB port Device or Host, then a restart
 };
 
 struct RefaceHotkey { uint8_t kind, type, a; const char *name; };
@@ -59,14 +60,14 @@ static const RefaceHotkey REFACE_HOTKEYS[37] = {
   {HK_MAIN, REFACE_ACT_LOOPER, REFACE_LOOP_DOUBLE, "Loop Double"},             // A4
   {HK_NONE, 0, 0, nullptr},                                                    // A#4
   {HK_MAIN, REFACE_ACT_LOOPER, REFACE_LOOP_NOTE_DELETE, "Note Delete"},        // B4
-  {HK_GUIDE, 0, 0, "Guide"},                                                   // C5
+  {HK_USB_ROLE, 0, 0, "Hold: USB Port"},                                       // C5
 };
 
-// The Guide while Shift is on, one page per octave, C5 steps through them. Each page lists its keys in order from its first key.
+// The Guide while Shift is on, one page per octave, stepping on by itself every 2 s. Each page lists its keys in order from its first key.
 static const char *const REFACE_GUIDE[3][3] = {
   {"C2 Oct- Ch- Oct+ Ch+", "Panic Spare Stick Echo", "Arp- Tap Arp+ BT"},
   {"C3 St4 Bpm- St2 Bpm+", "St1 St1/2 Bar- St1/4", "Bar+ St1/8"},
-  {"C4 white keys, Looper:", "Play Stop Undo Redo", "Half Dbl NoteDel Guide"},
+  {"C4 Play Stop Undo Redo", "Half Dbl NoteDel", "C5 Hold: USB Host/Dev"},
 };
 
 enum : uint8_t { SPARE_LOOPER = 0, SPARE_SUSTAIN, SPARE_SUSTAIN_TOGGLE, SPARE_COUNT };

@@ -23,6 +23,7 @@ constexpr int REFACE_CELL_SHIFT = 2; // board pin 3. Held: Shift. Two taps: Shif
 constexpr int REFACE_CELL_SPARE = 3; // board pin 8. Looper, Panic or Sustain, picked with Shift + F2
 constexpr uint32_t REFACE_SHIFT_TAP_MS = 300;    // a press shorter than this with no key used is a tap
 constexpr uint32_t REFACE_SHIFT_DOUBLE_MS = 400; // the second tap within this after the first locks Shift
+constexpr uint32_t REFACE_USB_HOLD_MS = 2000;     // Shift + B3 held this long switches the USB port, Device or Host
 
 // ---- Battery on the screen: battery straight to the sense pin (NiMH only, no divider) ------------------------------------------
 constexpr int REFACE_BAT_PIN = 14;          // battery + ahead of the boost converter

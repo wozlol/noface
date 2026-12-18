@@ -14,7 +14,7 @@
 #include "hotkeys.h"
 
 RefacePanel refacePanel = {0, SPARE_LOOPER, SHIFT_OFF, 0xFF, 0, 0, false, STICK_CC11, 0, 0, 0, 0, -1, 0,
-                            0, 0, 0, 0, false, false, 0, 0, 120, 0, -2, false, REFACE_KEY_CHANNEL, 0, 0}; // in field order
+                            0, 0, 0, 0, false, false, 0, 0, 120, 0, -2, false, REFACE_KEY_CHANNEL, 0, 0, 0}; // in field order
 
 namespace {
 
@@ -31,6 +31,7 @@ uint8_t sentNote[7][6];    // the note a held key sent, so its Note Off matches 
 uint8_t sentChannel[7][6]; // and its channel, so it matches after a Live Ch change
 bool keyHot[7][6];         // a held key that went down with Shift on: its release is the hotkey's, not a Note Off
 volatile bool btHeld = false;
+uint32_t usbHoldAt = 0; // when Shift + B3 went down, 0 while up
 
 // Shift: held, or locked by two taps until the next press.
 bool shiftHeld = false, shiftLocked = false, shiftSwallow = false, shiftUsed = false;
@@ -113,7 +114,7 @@ void hotkey(int k, bool down) {
       }
       break;
     case HK_BLUETOOTH: btHeld = down; break;
-    case HK_GUIDE: if (down) refacePanel.guidePage = (refacePanel.guidePage + 1) % 3; break;
+    case HK_USB_ROLE: usbHoldAt = down ? (millis() | 1) : 0; break;
     case HK_STICK_LEFT:
       if (down) {
         refacePanel.stickLeft = (refacePanel.stickLeft + 1) % STICK_COUNT;
@@ -216,6 +217,22 @@ bool isCell(int mk) {
 // Center is read at start. A change is sent only when it moves past a small step, so a resting stick sends nothing.
 int joyCenterX = 2048, joyCenterY = 2048;
 int lastModCc = -1, lastExprCc = -1, lastVolCc = -1, lastBend = -1;
+
+// Shift + B3 held 2 s: the USB port switches between Device (a computer, flashing) and Host (a USB keyboard or synth plugged in),
+// saved where Patchling's USB Port setting keeps it, and the keyboard restarts as the other kind. Factory Reset makes it Device.
+void serviceUsbHold() {
+  if (!usbHoldAt || millis() - usbHoldAt < REFACE_USB_HOLD_MS) return;
+  usbHoldAt = 0;
+  const bool toHost = refaceUsbIsDevice();
+  refacePanel.usbSwitching = toHost ? 2 : 1;
+  panelChanged();
+  Preferences p;
+  p.begin("fwbt", false);
+  p.putUChar("usbrole", toHost ? 0 : 1);
+  p.end();
+  vTaskDelay(pdMS_TO_TICKS(1200)); // the screen says where it is going first
+  ESP.restart();
+}
 
 // Live Ch moved the keys to a new channel: the pedal and the bend let go on the old one, the stick and a toggled pedal
 // carry over to the new one. Held keys still end on the channel they started on.
@@ -372,8 +389,9 @@ void keybedTask(void *) {
 #if REFACE_CEILING_POT
       refacePanel.ceilingPot = (uint16_t)analogRead(REFACE_CEILING_POT_PIN);
 #endif
-#if REFACE_JOYSTICK
       serviceKeyChannel();
+      serviceUsbHold();
+#if REFACE_JOYSTICK
       serviceJoystick();
 #endif
       if (++batteryTicks >= 800) { // about every 10 s
