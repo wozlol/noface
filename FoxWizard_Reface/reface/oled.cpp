@@ -92,6 +92,8 @@ void draw() {
     oled.drawStr(13, 8, line);
     snprintf(line, sizeof(line), "Oct %+d", (int)refacePanel.octave);
     oled.drawStr(128 - oled.getStrWidth(line), 8, line);
+    snprintf(line, sizeof(line), "Ch%d", refacePanel.keyChannel + 1); // the keys' own channel, between Bars ("16 Bars" ends at 55) and Oct (from 92)
+    oled.drawStr(74 - oled.getStrWidth(line) / 2, 8, line);
     snprintf(line, sizeof(line), "Spare: %s", REFACE_SPARE_NAMES[refacePanel.spare % SPARE_COUNT]);
     oled.drawStr(0, 19, line);
     int mv, pct;
