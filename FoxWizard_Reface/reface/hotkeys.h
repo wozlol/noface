@@ -15,6 +15,8 @@ enum : uint8_t {
   HK_BLUETOOTH,   // the Bluetooth button: tap adds devices, hold switches the radio, 10 s forgets
   HK_STICK_LEFT,  // the stick's CC11 or CC7 side
   HK_GUIDE,       // the next Guide page
+  HK_KEY_CH_DOWN, // the channel the keys send on, as a keyboard's own MIDI channel, 1 to 16 round
+  HK_KEY_CH_UP,
   HK_USB_ROLE,    // held 2 s: the USB port Device or Host, then a restart
 };
 
@@ -23,9 +25,9 @@ struct RefaceHotkey { uint8_t kind, type, a; const char *name; };
 static const RefaceHotkey REFACE_HOTKEYS[37] = {
   // C2 octave: play and setup
   {HK_OCT_DOWN, 0, 0, "Octave Down"},                               // C2
-  {HK_MAIN, REFACE_ACT_LIVE_CHANNEL_STEP, 0, "Live Ch Down"},       // C#2
+  {HK_KEY_CH_DOWN, 0, 0, "Key Ch Down"},                            // C#2
   {HK_OCT_UP, 0, 0, "Octave Up"},                                   // D2
-  {HK_MAIN, REFACE_ACT_LIVE_CHANNEL_STEP, 1, "Live Ch Up"},         // D#2
+  {HK_KEY_CH_UP, 0, 0, "Key Ch Up"},                                // D#2
   {HK_MAIN, REFACE_ACT_PANIC, 0, "Panic"},                          // E2
   {HK_SPARE_NEXT, 0, 0, "Spare Button"},                            // F2
   {HK_STICK_LEFT, 0, 0, "Stick Right"},                             // F#2

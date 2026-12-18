@@ -114,6 +114,13 @@ void hotkey(int k, bool down) {
       }
       break;
     case HK_BLUETOOTH: btHeld = down; break;
+    case HK_KEY_CH_DOWN:
+    case HK_KEY_CH_UP:
+      if (down) {
+        refacePanel.keyChannel = (uint8_t)((refacePanel.keyChannel + (h.kind == HK_KEY_CH_UP ? 1 : 15)) & 0x0F);
+        refacePanel.spareDirty = true; // saved with the Spare job
+      }
+      break;
     case HK_USB_ROLE: usbHoldAt = down ? (millis() | 1) : 0; break;
     case HK_STICK_LEFT:
       if (down) {
@@ -234,12 +241,13 @@ void serviceUsbHold() {
   ESP.restart();
 }
 
-// Live Ch moved the keys to a new channel: the pedal and the bend let go on the old one, the stick and a toggled pedal
+// Key Ch moved the keys to a new channel: the pedal and the bend let go on the old one, the stick and a toggled pedal
 // carry over to the new one. Held keys still end on the channel they started on.
-uint8_t servedChannel = REFACE_KEY_CHANNEL;
+uint8_t servedChannel = 0xFF; // set from the saved channel on the first pass
 void serviceKeyChannel() {
   const uint8_t ch = refacePanel.keyChannel & 0x0F;
   if (ch == servedChannel) return;
+  if (servedChannel == 0xFF) { servedChannel = ch; return; } // power on: nothing was sent yet
   const uint8_t pedalUp[3] = {(uint8_t)(0xB0 | servedChannel), 64, 0};
   const uint8_t bendCenter[3] = {(uint8_t)(0xE0 | servedChannel), 0x00, 0x40};
   sendBytes(pedalUp, 3);
@@ -413,6 +421,7 @@ void refaceKeybedStart() {
     refacePanel.spare = spare < SPARE_COUNT ? spare : SPARE_LOOPER;
     const uint8_t stick = p.getUChar("stick", STICK_CC11);
     refacePanel.stickLeft = stick < STICK_COUNT ? stick : STICK_CC11;
+    refacePanel.keyChannel = p.getUChar("keych", REFACE_KEY_CHANNEL) & 0x0F;
     p.end();
   }
   for (int bk = 0; bk < 7; bk++) pinMode(REFACE_BK_PINS[bk], OUTPUT);
@@ -456,6 +465,7 @@ void refaceKeybedFactoryReset() {
   p.end();
   refacePanel.spare = SPARE_LOOPER;
   refacePanel.stickLeft = STICK_CC11;
+  refacePanel.keyChannel = REFACE_KEY_CHANNEL;
   refacePanel.spareDirty = false;
   panelChanged();
 }
@@ -482,18 +492,4 @@ void refaceMainStatus(uint16_t bpm, uint8_t buttonAction) {
   refacePanel.bpm = bpm;
   refacePanel.fwAction = buttonAction;
   panelChanged();
-}
-
-void refaceShowLiveChannel(int8_t channel) {
-  refacePanel.liveChannel = channel;
-  refacePanel.lastKey = REFACE_SHOW_LIVE_CH;
-  refacePanel.lastAtMs = millis();
-  panelChanged();
-}
-
-// Live Ch with no route taking the keys: the keys themselves move channel, 1 to 16 round. The keybed task carries the change.
-int8_t refaceStepKeyChannel(bool up) {
-  const uint8_t ch = refacePanel.keyChannel & 0x0F;
-  refacePanel.keyChannel = (uint8_t)((ch + (up ? 1 : 15)) & 0x0F);
-  return (int8_t)refacePanel.keyChannel;
 }

@@ -40,8 +40,6 @@ bool refaceHotkeyPop(uint8_t &type, uint8_t &a, bool &down); // main loop: the n
 void refaceLedWrite(uint8_t pin, uint8_t level);                 // the main brain's analogWrite to a light, shown on the screen
 void refaceLooperStatus(uint8_t state, bool overdub, bool paused, uint8_t bars); // main loop, every pass. bars 0 is Free
 void refaceMainStatus(uint16_t bpm, uint8_t buttonAction);       // main loop, every pass
-int8_t refaceStepKeyChannel(bool up);                            // main loop: Live Ch with no route, returns the new channel 0-15
-void refaceShowLiveChannel(int8_t channel);                      // after Live Ch: -2 no route, -1 the route's own, 0-15
 
 // What the OLED shows, written by the keybed task.
 enum : uint8_t { SHIFT_OFF = 0, SHIFT_HELD, SHIFT_LOCKED };
@@ -66,7 +64,7 @@ struct RefacePanel {
   volatile uint8_t fwAction;    // the main brain's Button Action, BTN_*
   volatile int8_t liveChannel;  // as refaceShowLiveChannel gives it
   volatile bool sustainOn;      // the Spare button's Sustain Toggle is down
-  volatile uint8_t keyChannel;  // 0-15, the channel the keys send on, moved by Live Ch when no route takes them
+  volatile uint8_t keyChannel;  // 0-15, the channel the keys send on, Shift + C#2 and D#2, saved
   volatile int16_t stickValue;
   volatile uint8_t guidePage;   // 0-2, the Guide page shown while Shift is on
   volatile uint8_t usbSwitching; // 0, 1 restarting as Device, 2 restarting as Host

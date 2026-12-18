@@ -43,12 +43,6 @@ void lastName(char *out, size_t n) {
     snprintf(out, n, "FW: %s", a < 13 ? ACTIONS[a] : "?");
     return;
   }
-  if (k == REFACE_SHOW_LIVE_CH) {
-    const int c = refacePanel.liveChannel;
-    if (c < 0) snprintf(out, n, "Live Ch: Route's Own");
-    else snprintf(out, n, "Live Ch %d", c + 1);
-    return;
-  }
   if (k == REFACE_SHOW_STICK) {
     static const char *const WHAT[4] = {"CC1 Mod", "CC11 Exp", "CC7 Vol", "Bend"};
     const uint8_t w = refacePanel.stickWhat & 3;
@@ -75,7 +69,7 @@ void lastName(char *out, size_t n) {
     if (refacePanel.loopBars == 0) snprintf(out, n, "Bars: Free");
     else snprintf(out, n, "Bars: %u", (unsigned)refacePanel.loopBars);
   }
-  else if (h.kind == HK_MAIN && h.type == REFACE_ACT_LIVE_CHANNEL_STEP) out[0] = 0; // the main brain's answer shows
+  else if (h.kind == HK_KEY_CH_DOWN || h.kind == HK_KEY_CH_UP) snprintf(out, n, "Key Ch %d", refacePanel.keyChannel + 1);
   else snprintf(out, n, "%s", h.name);
 }
 
@@ -127,6 +121,7 @@ void saveSpare() {
   prefs.begin("rfkey", false);
   prefs.putUChar("spare", refacePanel.spare);
   prefs.putUChar("stick", refacePanel.stickLeft);
+  prefs.putUChar("keych", refacePanel.keyChannel);
   prefs.end();
 }
 

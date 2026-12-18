@@ -1396,7 +1396,11 @@ void handleMonoRetrigNote(uint16_t routeIndex, const RouteData &r, uint8_t note,
 // Defaults / EEPROM persistence
 // ============================================================================================
 void setFactoryDefaults() {
+#ifdef FW_REFACE
+  globalSettings.mode = MODE_ROUTER; // the keyboard: its keys come in on DIN In, and Router sends them to every port
+#else
   globalSettings.mode = MODE_USB_ADAPTOR;
+#endif
   globalSettings.buttonAction = BTN_PANIC;
   globalSettings.buttonParamA = 0;
   globalSettings.buttonParamB = 0;
@@ -5116,12 +5120,6 @@ void refaceStepBars(bool up) {
   if (looper.recordingArmed()) looper.setRecordFixedLengthUs(STEPS[i] ? looperBarUs() * STEPS[i] : 0);
 }
 
-// The Live Channel of the first route the keys reach, for the screen: -2 no route, -1 the route's own channels.
-int8_t refaceKeysLiveChannel() {
-  for (uint16_t i = 0; i < routeCount; ++i) if (routeAcceptsSource(routes[i], DEV_TRS, 0)) return liveChannel[i];
-  return -2;
-}
-
 void refaceServiceHotkeys() {
   uint8_t type, a;
   bool down;
@@ -5145,10 +5143,6 @@ void refaceServiceHotkeys() {
         for (uint16_t i = 0; i < routeCount; ++i) {
           bool toggle = false;
           if (routeAcceptsSource(routes[i], DEV_TRS, 0)) runAction(i, act, down ? PHASE_PRESS : PHASE_RELEASE, 127, toggle, false);
-        }
-        if (type == ACT_LIVE_CHANNEL_STEP && down) {
-          const int8_t ch = refaceKeysLiveChannel();
-          refaceShowLiveChannel(ch == -2 ? refaceStepKeyChannel(a != 0) : ch); // no route: the keys move channel themselves
         }
         break;
       }
