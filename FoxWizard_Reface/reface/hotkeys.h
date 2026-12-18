@@ -69,7 +69,7 @@ static const RefaceHotkey REFACE_HOTKEYS[37] = {
 static const char *const REFACE_GUIDE[3][3] = {
   {"C2 Oct- Ch- Oct+ Ch+", "Panic Spare Stick Echo", "Arp- Tap Arp+ BT"},
   {"C3 St4 Bpm- St2 Bpm+", "St1 St1/2 Bar- St1/4", "Bar+ St1/8"},
-  {"C4 Play Stop Undo Redo", "Half Dbl NoteDel", "C5 Hold: USB Host/Dev"},
+  {"C4 Play Stop Undo Redo", "Half Dbl NoteDel", "C5 Next, Hold: USB"},
 };
 
 enum : uint8_t { SPARE_LOOPER = 0, SPARE_SUSTAIN, SPARE_SUSTAIN_TOGGLE, SPARE_COUNT };

@@ -14,7 +14,7 @@
 #include "hotkeys.h"
 
 RefacePanel refacePanel = {0, SPARE_LOOPER, SHIFT_OFF, 0xFF, 0, 0, false, STICK_CC11, 0, 0, 0, 0, -1, 0,
-                            0, 0, 0, 0, false, false, 0, 0, 120, 0, -2, false, REFACE_KEY_CHANNEL, 0, 0, 0}; // in field order
+                            0, 0, 0, 0, false, false, 0, 0, 120, 0, -2, false, REFACE_KEY_CHANNEL, 0, 0, 0, false}; // in field order
 
 namespace {
 
@@ -121,7 +121,17 @@ void hotkey(int k, bool down) {
         refacePanel.spareDirty = true; // saved with the Spare job
       }
       break;
-    case HK_USB_ROLE: usbHoldAt = down ? (millis() | 1) : 0; break;
+    case HK_USB_ROLE: // a quick press: the next Guide page. Held 2 s: the USB port, see serviceUsbHold
+      if (down) {
+        usbHoldAt = millis() | 1;
+        refacePanel.usbHolding = true;
+      } else {
+        if (usbHoldAt) refacePanel.guidePage = (refacePanel.guidePage + 1) % 3; // let go before the switch
+        usbHoldAt = 0;
+        refacePanel.usbHolding = false;
+      }
+      panelChanged();
+      break;
     case HK_STICK_LEFT:
       if (down) {
         refacePanel.stickLeft = (refacePanel.stickLeft + 1) % STICK_COUNT;
@@ -231,6 +241,7 @@ bool stickResend = false; // the stick's values go out again on a new key channe
 void serviceUsbHold() {
   if (!usbHoldAt || millis() - usbHoldAt < REFACE_USB_HOLD_MS) return;
   usbHoldAt = 0;
+  refacePanel.usbHolding = false;
   const bool toHost = refaceUsbIsDevice();
   refacePanel.usbSwitching = toHost ? 2 : 1;
   panelChanged();

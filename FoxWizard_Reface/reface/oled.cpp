@@ -63,7 +63,7 @@ void lastName(char *out, size_t n) {
   else if (h.kind == HK_STICK_LEFT) snprintf(out, n, "Stick: %s", REFACE_STICK_NAMES[refacePanel.stickLeft % STICK_COUNT]);
   else if (h.kind == HK_OCT_DOWN || h.kind == HK_OCT_UP) snprintf(out, n, "Octave %+d", (int)refacePanel.octave);
   else if (h.kind == HK_GUIDE) out[0] = 0; // the page itself shows
-  else if (h.kind == HK_USB_ROLE) snprintf(out, n, refaceUsbIsDevice() ? "Hold: USB Host" : "Hold: USB Device");
+  else if (h.kind == HK_USB_ROLE) out[0] = 0; // the hold shows while C5 is down, the page after
   else if (h.kind == HK_MAIN && h.type == REFACE_ACT_BPM) snprintf(out, n, "BPM %u", (unsigned)refacePanel.bpm);
   else if (h.kind == HK_MAIN && h.type == REFACE_ACT_BARS) {
     if (refacePanel.loopBars == 0) snprintf(out, n, "Bars: Free");
@@ -106,7 +106,9 @@ void draw() {
     oled.drawStr(0, 7, refacePanel.shift == SHIFT_LOCKED ? "ShiftLocked" : "Shift");
     snprintf(line, sizeof(line), "Guide %d/3", refacePanel.guidePage + 1);
     oled.drawStr(128 - oled.getStrWidth(line), 7, line);
-    if (name[0]) {
+    if (refacePanel.usbHolding) {
+      oled.drawStr(0, 22, refaceUsbIsDevice() ? "Hold For USB Host" : "Hold For USB Device");
+    } else if (name[0]) {
       oled.drawStr(0, 22, name);
     } else {
       oled.setFont(u8g2_font_5x7_tf);
@@ -159,11 +161,14 @@ void oledTask(void *) {
     const bool nameDue = nameUp && now - refacePanel.lastAtMs >= LAST_SHOWN_MS;
     // While Shift is on the Guide steps to the next octave every 2 s, from C2 each time Shift goes on.
     static uint32_t pageAt = 0;
-    static uint8_t lastShift = SHIFT_OFF;
+    static uint8_t lastShift = SHIFT_OFF, lastPage = 0;
     if (refacePanel.shift != lastShift) { lastShift = refacePanel.shift; pageAt = now; }
+    if (refacePanel.guidePage != lastPage) { lastPage = refacePanel.guidePage; pageAt = now; } // C5 turned it: a full 2 s
+    if (refacePanel.usbHolding) pageAt = now;
     if (refacePanel.shift != SHIFT_OFF && now - pageAt >= GUIDE_STEP_MS) {
       pageAt = now;
       refacePanel.guidePage = (refacePanel.guidePage + 1) % 3;
+      lastPage = refacePanel.guidePage;
       refacePanel.changes = refacePanel.changes + 1;
     }
     if (changes != shownChanges || nameDue) {
