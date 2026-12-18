@@ -20,8 +20,8 @@ fi
 # the name, so with one plugged in the restart request and the serial port could reach the wrong device: refuse instead.
 step "Checking that the keyboard is the only FoxWizard plugged in"
 USB=$(ioreg -p IOUSB -l -w0)
-ESP=$(echo "$USB" | grep -c '"idVendor" = 12346')
-FOX=$(echo "$USB" | grep -c '"USB Product Name" = "FoxWizard')
+ESP=$(echo "$USB" | grep -c '"idVendor" = 12346' || true)
+FOX=$(echo "$USB" | grep -c '"USB Product Name" = "FoxWizard' || true)
 if [ "$ESP" -ne 1 ] || [ "$FOX" -gt 1 ]; then
   echo "Plug in only the keyboard: found $ESP Espressif device(s) and $FOX FoxWizard device(s)"; exit 1
 fi
