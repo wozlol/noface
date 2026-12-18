@@ -237,7 +237,11 @@ MidiQueue<LinkFrame, 512, 32> toMainNormal;
 LinkFrame linkTxFrame;
 uint8_t linkTxPos = LINK_FRAME_BYTES;
 LinkFrameReader linkReader;
+#ifdef FW_REFACE
+bool linkStarted = true; // the keyboard build's link is in memory, no pins to pick
+#else
 bool linkStarted = false; // the link starts on the pair the main brain is wired to, see board_config.h
+#endif
 uint8_t linkHighCount = 0, linkAltHighCount = 0;
 LinkMessageReader linkMessage;
 bool mainAskedPause = false;
@@ -1450,8 +1454,10 @@ void setup() {
   prefs.begin("fwbt", false);
   radioOn = FW_BENCH || prefs.getUChar("radio", 0) == 0;
 
+#ifndef FW_REFACE
   pinMode(PIN_LINK_RX, INPUT_PULLDOWN); // a pin with nothing on it never reads high, serviceLinkPins() starts the link
   pinMode(PIN_LINK_ALT_RX, INPUT_PULLDOWN);
+#endif
 
   boardCheckResult = boardCheckRun(dbg, MODULE_NAME, BT_FW_VERSION);
 
