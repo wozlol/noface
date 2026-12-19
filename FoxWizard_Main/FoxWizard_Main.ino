@@ -5288,6 +5288,7 @@ void nofaceStepBars(bool up) {
   if (looper.recordingArmed()) looper.setRecordFixedLengthUs(STEPS[i] ? looperBarUs() * STEPS[i] : 0);
 }
 
+void arpToggle(uint8_t slot);
 void nofaceServiceHotkeys() {
   uint8_t type, a;
   bool down;
@@ -5301,6 +5302,15 @@ void nofaceServiceHotkeys() {
         }
         break;
       case NOFACE_ACT_BARS: if (down) nofaceStepBars(a != 0); break;
+      case NOFACE_ACT_ARP_TOGGLE: // each arp the keys reach, once, as the Launchpad's arp square
+        if (down) {
+          bool done[ARP_SLOTS] = {};
+          for (uint16_t i = 0; i < routeCount; ++i) {
+            const uint8_t slot = routes[i].arpSlot;
+            if (slot && slot <= ARP_SLOTS && !done[slot - 1] && routeAcceptsSource(routes[i], DEV_TRS, 0)) { done[slot - 1] = true; arpToggle(slot - 1); }
+          }
+        }
+        break;
       case ACT_LOOPER: looperAction(a, down); break;
       case ACT_STUTTER_LENGTH: if (a < STUTTER_LENGTH_PRESETS) stutterPress(ARP_SQUARES + 1 + a, down); break;
       case ACT_PANIC: if (down) sendPanic(); break;

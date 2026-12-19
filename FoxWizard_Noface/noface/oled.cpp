@@ -81,6 +81,7 @@ void lastName(char *out, size_t n) {
     else snprintf(out, n, "Bars: %u", (unsigned)nofacePanel.loopBars);
   }
   else if (h.kind == HK_KEY_CH_DOWN || h.kind == HK_KEY_CH_UP) snprintf(out, n, "Key Ch %d", nofacePanel.keyChannel + 1);
+  else if (h.kind == HK_DRUM) snprintf(out, n, nofacePanel.drum ? "Drum: Ch10" : "Drum Off: Ch%d", nofacePanel.keyChannel + 1);
   else snprintf(out, n, "%s", h.name);
 }
 
@@ -117,7 +118,7 @@ void draw() {
     oled.drawStr(13, 8, line);
     snprintf(line, sizeof(line), "Oct %+d", (int)nofacePanel.octave);
     oled.drawStr(128 - oled.getStrWidth(line), 8, line);
-    snprintf(line, sizeof(line), "Ch%d", nofacePanel.keyChannel + 1); // the keys' own channel, between Bars ("16 Bars" ends at 55) and Oct (from 92)
+    snprintf(line, sizeof(line), "Ch%d", nofaceKeyCh() + 1); // the keys' own channel, between Bars ("16 Bars" ends at 55) and Oct (from 92)
     oled.drawStr(74 - oled.getStrWidth(line) / 2, 8, line);
     snprintf(line, sizeof(line), "BtnB: %s", NOFACE_SPARE_NAMES[nofacePanel.spare % SPARE_COUNT]);
     oled.drawStr(0, 18, line);

@@ -31,6 +31,7 @@ enum : uint8_t {
   NOFACE_ACT_LOOPER = 11, NOFACE_ACT_TAP_TEMPO = 12, NOFACE_ACT_LIVE_CHANNEL_STEP = 13, NOFACE_ACT_ARP_DIV_STEP = 14,
   NOFACE_ACT_STUTTER_LENGTH = 15, NOFACE_ACT_ECHO_TOGGLE = 17, NOFACE_ACT_PANIC = 22,
   NOFACE_ACT_BPM = 200, NOFACE_ACT_BARS = 201, // the keyboard's own: a 0 down, 1 up
+  NOFACE_ACT_ARP_TOGGLE = 202, // the arp on or off, as the Launchpad's arp square, not saved
 };
 enum : uint8_t {
   NOFACE_LOOP_BUTTON = 0, NOFACE_LOOP_PLAY_ARM_REC = 1, NOFACE_LOOP_STOP_CLEAR_UNDO = 2, NOFACE_LOOP_UN_OVERDUB = 10,
@@ -82,9 +83,11 @@ struct NofacePanel {
   volatile uint32_t pairedAtMs; // when a device connected, its name shows for PAIRED_SHOWN_MS, 0 none
   char pairedName[17];          // that device's name
   volatile bool pedalDown;      // the last CC64 the keys sent was down, the dot after the word Sustain
+  volatile bool drum;           // Shift + C#3: the keys send on channel 10, not saved
 };
 constexpr uint8_t NOFACE_SHOW_FW = 40, NOFACE_SHOW_SPARE = 41, NOFACE_SHOW_STICK = 42, NOFACE_SHOW_LIVE_CH = 43; // lastKey values past the 37 keys
 enum : uint8_t { STICK_SHOW_MOD = 0, STICK_SHOW_EXP, STICK_SHOW_VOL, STICK_SHOW_BEND, STICK_SHOW_VEL, STICK_SHOW_KNOB_CC,
                  STICK_SHOW_CEILING, STICK_SHOW_COUNT };
 enum : uint8_t { KNOB_VELOCITY = 0, KNOB_CC };
 extern NofacePanel nofacePanel;
+inline uint8_t nofaceKeyCh() { return nofacePanel.drum ? 9 : (nofacePanel.keyChannel & 0x0F); } // the channel the keys send on now

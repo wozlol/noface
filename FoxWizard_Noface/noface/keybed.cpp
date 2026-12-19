@@ -19,7 +19,7 @@
 volatile uint32_t nofaceLastUseMs = 0;
 volatile bool nofaceSleepNow = false;
 NofacePanel nofacePanel = {0, SPARE_LOOPER, SHIFT_OFF, 0xFF, 0, 0, false, STICK_CC11, 0, 0, 0, 0, -1, 0,
-                            0, 0, 0, 0, false, false, 0, 0, 120, 0, -2, false, NOFACE_KEY_CHANNEL, 0, 0, 0, false, 0, 127, 0, 0, 0xFF, false, 0, {0}, false}; // in field order
+                            0, 0, 0, 0, false, false, 0, 0, 120, 0, -2, false, NOFACE_KEY_CHANNEL, 0, 0, 0, false, 0, 127, 0, 0, 0xFF, false, 0, {0}, false, false}; // in field order
 
 namespace {
 
@@ -123,7 +123,7 @@ void mainAction(uint8_t type, uint8_t a, bool down) {
 }
 
 void sendSustain(bool down) {
-  const uint8_t m[3] = {(uint8_t)(0xB0 | (nofacePanel.keyChannel & 0x0F)), 64, (uint8_t)(down ? 127 : 0)};
+  const uint8_t m[3] = {(uint8_t)(0xB0 | nofaceKeyCh()), 64, (uint8_t)(down ? 127 : 0)};
   sendBytes(m, 3);
   if (down != nofacePanel.pedalDown) { nofacePanel.pedalDown = down; panelChanged(); } // after the pedal is out, the screen is second
 }
@@ -152,6 +152,7 @@ void hotkey(int k, bool down) {
     case HK_KEY_CH_DOWN:
     case HK_KEY_CH_UP:
       if (down) {
+        nofacePanel.drum = false; // Key Ch ends Drum and steps the saved channel
         nofacePanel.keyChannel = (uint8_t)((nofacePanel.keyChannel + (h.kind == HK_KEY_CH_UP ? 1 : 15)) & 0x0F);
         nofacePanel.spareDirty = true; // saved with the Spare job
       }
@@ -168,10 +169,11 @@ void hotkey(int k, bool down) {
       panelChanged();
       break;
     case HK_CC: { // 127 while held, 0 on release, on the key channel
-      const uint8_t m[3] = {(uint8_t)(0xB0 | (nofacePanel.keyChannel & 0x0F)), h.a, (uint8_t)(down ? 127 : 0)};
+      const uint8_t m[3] = {(uint8_t)(0xB0 | nofaceKeyCh()), h.a, (uint8_t)(down ? 127 : 0)};
       sendBytes(m, 3);
       break;
     }
+    case HK_DRUM: if (down) nofacePanel.drum = !nofacePanel.drum; break;
     case HK_STICK_LEFT:
       if (down) {
         nofacePanel.stickLeft = (nofacePanel.stickLeft + 1) % STICK_COUNT;
@@ -200,7 +202,7 @@ void noteOn(int bk, int position, int velocity) {
   keyHot[bk][position] = false;
   const int note = constrain(key + 12 * nofacePanel.octave, 0, 127);
   sentNote[bk][position] = (uint8_t)note;
-  const uint8_t ch = nofacePanel.keyChannel & 0x0F;
+  const uint8_t ch = nofaceKeyCh();
   sentChannel[bk][position] = ch;
   const uint8_t m[3] = {(uint8_t)(0x90 | ch), (uint8_t)note, (uint8_t)velocity};
   sendBytes(m, 3);
@@ -301,7 +303,7 @@ void serviceUsbHold() {
 // carry over to the new one. Held keys still end on the channel they started on.
 uint8_t servedChannel = 0xFF; // set from the saved channel on the first pass
 void serviceKeyChannel() {
-  const uint8_t ch = nofacePanel.keyChannel & 0x0F;
+  const uint8_t ch = nofaceKeyCh();
   if (ch == servedChannel) return;
   if (servedChannel == 0xFF) { servedChannel = ch; return; } // power on: nothing was sent yet
   const uint8_t pedalUp[3] = {(uint8_t)(0xB0 | servedChannel), 64, 0};
@@ -391,7 +393,7 @@ void serviceJoystick() {
     lastModCc = mod;
     if (mod == 0) showRest(STICK_SHOW_MOD);
     else showAnalog(STICK_SHOW_MOD, mod, mod * 1000 / 127);
-    const uint8_t m[3] = {(uint8_t)(0xB0 | (nofacePanel.keyChannel & 0x0F)), 1, (uint8_t)mod};
+    const uint8_t m[3] = {(uint8_t)(0xB0 | nofaceKeyCh()), 1, (uint8_t)mod};
     sendBytes(m, 3);
   }
   if (nofacePanel.stickLeft == STICK_CC7) {
@@ -402,7 +404,7 @@ void serviceJoystick() {
       lastVolCc = vol;
       if (expr == 127) showRest(STICK_SHOW_VOL);
       else showAnalog(STICK_SHOW_VOL, vol, vol * 1000 / 127);
-      const uint8_t m[3] = {(uint8_t)(0xB0 | (nofacePanel.keyChannel & 0x0F)), 7, (uint8_t)vol};
+      const uint8_t m[3] = {(uint8_t)(0xB0 | nofaceKeyCh()), 7, (uint8_t)vol};
       sendBytes(m, 3);
     }
     lastExprCc = -1;
@@ -411,7 +413,7 @@ void serviceJoystick() {
       lastExprCc = expr;
       if (expr == 127) showRest(STICK_SHOW_EXP);
       else showAnalog(STICK_SHOW_EXP, expr, expr * 1000 / 127);
-      const uint8_t m[3] = {(uint8_t)(0xB0 | (nofacePanel.keyChannel & 0x0F)), 11, (uint8_t)expr};
+      const uint8_t m[3] = {(uint8_t)(0xB0 | nofaceKeyCh()), 11, (uint8_t)expr};
       sendBytes(m, 3);
     }
     lastVolCc = -1;
@@ -420,7 +422,7 @@ void serviceJoystick() {
     lastBend = bend;
     if (bend == 8192) showRest(STICK_SHOW_BEND);
     else showAnalog(STICK_SHOW_BEND, bend - 8192, (uint16_t)(bend * 1000L / 16383));
-    const uint8_t m[3] = {(uint8_t)(0xE0 | (nofacePanel.keyChannel & 0x0F)), (uint8_t)(bend & 0x7F), (uint8_t)(bend >> 7)};
+    const uint8_t m[3] = {(uint8_t)(0xE0 | nofaceKeyCh()), (uint8_t)(bend & 0x7F), (uint8_t)(bend >> 7)};
     sendBytes(m, 3);
   }
   stickResend = false;
@@ -440,7 +442,7 @@ void servicePots() {
     if (cc != lastKnobCc) {
       lastKnobCc = cc;
       showAnalog(STICK_SHOW_KNOB_CC, cc, cc * 1000 / 127);
-      const uint8_t m[3] = {(uint8_t)(0xB0 | (nofacePanel.keyChannel & 0x0F)), NOFACE_KNOB_CC, (uint8_t)cc};
+      const uint8_t m[3] = {(uint8_t)(0xB0 | nofaceKeyCh()), NOFACE_KNOB_CC, (uint8_t)cc};
       sendBytes(m, 3);
     }
     lastVelShown = -1;
@@ -608,6 +610,7 @@ void nofaceKeybedFactoryReset() {
   nofacePanel.spare = SPARE_LOOPER;
   nofacePanel.stickLeft = STICK_CC11;
   nofacePanel.keyChannel = NOFACE_KEY_CHANNEL;
+  nofacePanel.drum = false;
   nofacePanel.knobMode = KNOB_VELOCITY;
   nofacePanel.spareDirty = false;
   panelChanged();
