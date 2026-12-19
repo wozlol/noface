@@ -11,3 +11,9 @@ The USB Host side file is tested on hardware. Bluetooth side 17 runs the link on
 The easy way: open https://woz.lol/fox/ in Chrome, connect the FoxWizard, and click the yellow badge, then Update Now. It updates all three.
 
 By hand: the main firmware steps are in MANUAL.md under Firmware Update. The USB Host side and Bluetooth side steps are in HARDWARE.md under Updating a module by hand.
+
+Noface aka Reface Jr
+
+noface-firmware-2.32-full.bin      TEST BUILD. The whole keyboard: FoxWizard 2.32, its Bluetooth side and the sound engine on one ESP32-S3. Source: FoxWizard_Noface, branch noface. Keys, screen, stick, knobs and Bluetooth MIDI as a device are tested on hardware. Pairing on the screen and the battery sleep and wake are not yet.
+
+To flash it: hold BOOT on the ESP32-S3 board and plug its USB port into a computer, then let go. In Chrome or Edge open https://espressif.github.io/esptool-js/, click Connect and pick the port, set the flash address to 0x0, choose this file and click Program. Unplug it and plug it in again when it is done. From source, FoxWizard_Noface/build_noface.sh then flash_noface.sh does the same with no buttons.
