@@ -1,7 +1,7 @@
 #pragma once
 
 // Shift + key: what each of the 37 keys does while Shift is on. Index 0 is C2, 36 is C5.
-// C2-B2 play and setup, C3-A3 Stutter (longest on the left), C4-C5 Looper (the Launchpad side column's order).
+// C2-B2 play and setup, C3-A3 Stutter (longest on the left), C4-C5 Looper (the Launchpad side column's order). The rest send CCs.
 
 #include <stdint.h>
 #include "noface.h"
@@ -19,6 +19,7 @@ enum : uint8_t {
   HK_KEY_CH_UP,
   HK_KNOB_MODE,   // the velocity knob: velocity or CC74
   HK_USB_ROLE,    // held 2 s: the USB port Device or Host, then a restart
+  HK_CC,          // a CC toggle on the key channel: type is its bit in ccOn, a the CC number
 };
 
 struct NofaceHotkey { uint8_t kind, type, a; const char *name; };
@@ -49,28 +50,28 @@ static const NofaceHotkey NOFACE_HOTKEYS[37] = {
   {HK_MAIN, NOFACE_ACT_BARS, 1, "Bars Up"},    // G#3
   {HK_MAIN, NOFACE_ACT_STUTTER_LENGTH, 0, "Stutter 1/8 Bar"},       // A3
   {HK_KNOB_MODE, 0, 0, "Knob"},                                      // A#3
-  {HK_NONE, 0, 0, nullptr},                                         // B3
+  {HK_CC, 0, 65, "CC65 Portamento"},                                 // B3
   // C4 octave: Looper
   {HK_MAIN, NOFACE_ACT_LOOPER, NOFACE_LOOP_PLAY_ARM_REC, "Play/Arm/Rec"},       // C4
-  {HK_NONE, 0, 0, nullptr},                                                    // C#4
+  {HK_CC, 1, 66, "CC66 Sostenuto"},                                            // C#4
   {HK_MAIN, NOFACE_ACT_LOOPER, NOFACE_LOOP_STOP_CLEAR_UNDO, "Stop/Clear/Undo"}, // D4
-  {HK_NONE, 0, 0, nullptr},                                                    // D#4
+  {HK_CC, 2, 67, "CC67 Soft"},                                                 // D#4
   {HK_MAIN, NOFACE_ACT_LOOPER, NOFACE_LOOP_UN_OVERDUB, "Layer Undo"},          // E4
   {HK_MAIN, NOFACE_ACT_LOOPER, NOFACE_LOOP_RE_OVERDUB, "Layer Redo"},          // F4
-  {HK_NONE, 0, 0, nullptr},                                                    // F#4
-  {HK_MAIN, NOFACE_ACT_LOOPER, NOFACE_LOOP_HALF, "Loop Half"},                 // G4
-  {HK_NONE, 0, 0, nullptr},                                                    // G#4
-  {HK_MAIN, NOFACE_ACT_LOOPER, NOFACE_LOOP_DOUBLE, "Loop Double"},             // A4
-  {HK_NONE, 0, 0, nullptr},                                                    // A#4
+  {HK_CC, 3, 68, "CC68 Legato"},                                               // F#4
+  {HK_CC, 4, 80, "CC80"},                                                      // G4
+  {HK_CC, 5, 81, "CC81"},                                                      // G#4
+  {HK_CC, 6, 82, "CC82"},                                                      // A4
+  {HK_CC, 7, 83, "CC83"},                                                      // A#4
   {HK_MAIN, NOFACE_ACT_LOOPER, NOFACE_LOOP_NOTE_DELETE, "Note Delete"},        // B4
   {HK_USB_ROLE, 0, 0, "Hold: USB Port"},                                       // C5
 };
 
-// The Guide while Shift is on, one page per octave, stepping on by itself every 2 s. Each page lists its keys in order from its first key.
+// The Guide while Shift is on, one page per octave, C5 turns the page. Each page lists its keys in order from its first key.
 static const char *const NOFACE_GUIDE[3][3] = {
   {"C2 Oct- Ch- Oct+ Ch+", "Panic Spare Stick Echo", "Arp- Tap Arp+ BT"},
-  {"C3 St4 Bpm- St2 Bpm+", "St1 St1/2 Bar- St1/4", "Bar+ St1/8 Knob"},
-  {"C4 Play Stop Undo Redo", "Half Dbl NoteDel", "C5 Next, Hold: USB"},
+  {"C3 St4 Bpm- St2 Bpm+", "St1 St1/2 Bar- St1/4", "Bar+ St1/8 Knob Porta"},
+  {"C4 Play Sost Stop Soft", "Undo Redo Leg CC80 81", "82 83 Del C5 Next/USB"},
 };
 
 enum : uint8_t { SPARE_LOOPER = 0, SPARE_SUSTAIN, SPARE_SUSTAIN_TOGGLE, SPARE_COUNT };

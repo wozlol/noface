@@ -14,7 +14,7 @@
 #include "hotkeys.h"
 
 NofacePanel nofacePanel = {0, SPARE_LOOPER, SHIFT_OFF, 0xFF, 0, 0, false, STICK_CC11, 0, 0, 0, 0, -1, 0,
-                            0, 0, 0, 0, false, false, 0, 0, 120, 0, -2, false, NOFACE_KEY_CHANNEL, 0, 0, 0, false, 0, 127, 0}; // in field order
+                            0, 0, 0, 0, false, false, 0, 0, 120, 0, -2, false, NOFACE_KEY_CHANNEL, 0, 0, 0, false, 0, 127, 0, 0}; // in field order
 
 namespace {
 
@@ -137,6 +137,13 @@ void hotkey(int k, bool down) {
         nofacePanel.usbHolding = false;
       }
       panelChanged();
+      break;
+    case HK_CC: // a press turns it on (127), the next off (0), on the key channel
+      if (down) {
+        nofacePanel.ccOn = nofacePanel.ccOn ^ (1u << h.type);
+        const uint8_t m[3] = {(uint8_t)(0xB0 | (nofacePanel.keyChannel & 0x0F)), h.a, (uint8_t)((nofacePanel.ccOn & (1u << h.type)) ? 127 : 0)};
+        sendBytes(m, 3);
+      }
       break;
     case HK_STICK_LEFT:
       if (down) {
@@ -270,10 +277,17 @@ void serviceKeyChannel() {
   const uint8_t bendCenter[3] = {(uint8_t)(0xE0 | servedChannel), 0x00, 0x40};
   sendBytes(pedalUp, 3);
   sendBytes(bendCenter, 3);
+  const uint8_t oldChannel = servedChannel;
   servedChannel = ch;
   lastModCc = lastExprCc = lastVolCc = lastBend = -1;
   stickResend = true;
   if (nofacePanel.sustainOn) sendSustain(true);
+  for (const NofaceHotkey &h : NOFACE_HOTKEYS) { // a CC toggled on lets go on the old channel and is on again on the new one
+    if (h.kind != HK_CC || !(nofacePanel.ccOn & (1u << h.type))) continue;
+    const uint8_t off[3] = {(uint8_t)(0xB0 | oldChannel), h.a, 0}, on[3] = {(uint8_t)(0xB0 | ch), h.a, 127};
+    sendBytes(off, 3);
+    sendBytes(on, 3);
+  }
 }
 
 // What a stick or knob sends, on the screen while it moves and 2 s after, with a bar along the bottom row for how far across it

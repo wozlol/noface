@@ -77,6 +77,7 @@ void lastName(char *out, size_t n) {
     else snprintf(out, n, "Bars: %u", (unsigned)nofacePanel.loopBars);
   }
   else if (h.kind == HK_KEY_CH_DOWN || h.kind == HK_KEY_CH_UP) snprintf(out, n, "Key Ch %d", nofacePanel.keyChannel + 1);
+  else if (h.kind == HK_CC) snprintf(out, n, "%s %s", h.name, (nofacePanel.ccOn & (1u << h.type)) ? "On" : "Off");
   else snprintf(out, n, "%s", h.name);
 }
 
@@ -108,7 +109,10 @@ void draw() {
     else snprintf(line, sizeof(line), "Bat --");
     oled.drawStr(128 - oled.getStrWidth(line), 18, line);
     if (name[0]) oled.drawStr(0, 28, name);
-    if (name[0] && nofacePanel.lastKey == NOFACE_SHOW_STICK) oled.drawHLine(0, 31, (nofacePanel.analogBar * 128 + 500) / 1000);
+    if (name[0] && nofacePanel.lastKey == NOFACE_SHOW_STICK) {
+      oled.drawHLine(0, 31, (nofacePanel.analogBar * 128 + 500) / 1000);
+      for (int x : {0, 32, 64, 96, 127}) oled.drawPixel(x, 30); // min, 1/4, mid, 3/4, max
+    }
   } else {
     oled.setFont(u8g2_font_6x10_tf);
     oled.drawStr(0, 7, nofacePanel.shift == SHIFT_LOCKED ? "ShiftLocked" : "Shift");
