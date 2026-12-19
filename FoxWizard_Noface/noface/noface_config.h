@@ -19,8 +19,8 @@ constexpr uint8_t NOFACE_KEY_CHANNEL = 0;        // MIDI channel 1
 // ---- Panel buttons, each in a free BK0 cell: one leg to board pin 38, the other to a 1N4148's black band, its plain end to the
 // sense pin. The value is the MK index, board pin in the comment. -1 leaves a button out.
 constexpr int NOFACE_CELL_FW = 0;    // board pin 9. The FoxWizard button, Button Action in Patchling
-constexpr int NOFACE_CELL_SHIFT = 2; // board pin 3. Held: Shift. Two taps: Shift stays on until the next press
-constexpr int NOFACE_CELL_SPARE = 3; // board pin 8. Looper, Panic or Sustain, picked with Shift + F2
+constexpr int NOFACE_CELL_SHIFT = 3; // board pin 8. Held: Shift. Two taps: Shift stays on until the next press
+constexpr int NOFACE_CELL_SPARE = 2; // board pin 3. Looper, Panic or Sustain, picked with Shift + F2
 constexpr uint32_t NOFACE_SHIFT_TAP_MS = 300;    // a press shorter than this with no key used is a tap
 constexpr uint32_t NOFACE_SHIFT_DOUBLE_MS = 400; // the second tap within this after the first locks Shift
 constexpr uint32_t NOFACE_USB_HOLD_MS = 2000;     // Shift + B3 held this long switches the USB port, Device or Host

@@ -74,7 +74,7 @@ struct NofacePanel {
   volatile uint16_t analogBar;  // 0-1000, how far across the stick or knob on screen is
   volatile uint8_t ceiling127;  // the ceiling knob, 0-127, held steady
   volatile uint8_t knobMode;    // KNOB_*, the velocity knob's job, Shift + A#3, saved
-  volatile uint8_t ccOn;        // the Shift + key CC toggles that are on, one bit each, see HK_CC
+  volatile uint8_t ccOnUnused;  // not used, kept so the field order stays
   volatile uint8_t lastNote;    // the last note the keys played, 0xFF none yet, bottom left of the screen
   volatile bool pairing;        // the Bluetooth side is adding devices: Pairing... on the screen
   volatile uint32_t pairedAtMs; // when a device connected, its name shows for PAIRED_SHOWN_MS, 0 none

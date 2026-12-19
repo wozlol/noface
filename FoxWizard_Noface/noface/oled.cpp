@@ -78,7 +78,6 @@ void lastName(char *out, size_t n) {
     else snprintf(out, n, "Bars: %u", (unsigned)nofacePanel.loopBars);
   }
   else if (h.kind == HK_KEY_CH_DOWN || h.kind == HK_KEY_CH_UP) snprintf(out, n, "Key Ch %d", nofacePanel.keyChannel + 1);
-  else if (h.kind == HK_CC) snprintf(out, n, "%s %s", h.name, (nofacePanel.ccOn & (1u << h.type)) ? "On" : "Off");
   else snprintf(out, n, "%s", h.name);
 }
 

@@ -19,7 +19,7 @@ enum : uint8_t {
   HK_KEY_CH_UP,
   HK_KNOB_MODE,   // the velocity knob: velocity or CC74
   HK_USB_ROLE,    // held 2 s: the USB port Device or Host, then a restart
-  HK_CC,          // a CC toggle on the key channel: type is its bit in ccOn, a the CC number
+  HK_CC,          // a momentary CC on the key channel, 127 while held: a the CC number
 };
 
 struct NofaceHotkey { uint8_t kind, type, a; const char *name; };
