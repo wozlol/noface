@@ -82,11 +82,11 @@
 #include "USBCDC.h"
 #endif
 
-// The keyboard build (../FoxWizard_Reface) runs this file on the same ESP32-S3 as the main brain. Its link is in memory, its button
+// The keyboard build (../FoxWizard_Noface) runs this file on the same ESP32-S3 as the main brain. Its link is in memory, its button
 // is a cell of the keybed matrix, it has no status light, it takes no update over the link and its USB port is a device when new.
-#ifdef FW_REFACE
-#include "reface_bt.h"
-#define FW_BT_BUTTON_LOW() reface_bt_button_low()
+#ifdef FW_NOFACE
+#include "noface_bt.h"
+#define FW_BT_BUTTON_LOW() noface_bt_button_low()
 constexpr uint8_t USB_ROLE_NEW = 1;
 #else
 #define FW_BT_BUTTON_LOW() (digitalRead(PIN_BOOT) == LOW)
@@ -193,8 +193,8 @@ enum LedColor : uint8_t { LED_NONE = 0, LED_BLUE, LED_GREEN, LED_PURPLE, LED_RED
 // ============================================================================================
 // Globals
 // ============================================================================================
-#ifdef FW_REFACE
-Peer (&peers)[PEER_COUNT] = refacePsram<Peer[PEER_COUNT]>(); // PSRAM, the keyboard's internal RAM is shared with the main brain
+#ifdef FW_NOFACE
+Peer (&peers)[PEER_COUNT] = nofacePsram<Peer[PEER_COUNT]>(); // PSRAM, the keyboard's internal RAM is shared with the main brain
 #else
 Peer peers[PEER_COUNT];
 #endif
@@ -227,8 +227,8 @@ Print &dbg = nullPrint;
 #endif
 
 // The link to the main brain
-#ifdef FW_REFACE
-RefacePipe &linkSerial = reface_bt_pipe();
+#ifdef FW_NOFACE
+NofacePipe &linkSerial = noface_bt_pipe();
 #else
 HardwareSerial &linkSerial = Serial1;
 #endif
@@ -237,7 +237,7 @@ MidiQueue<LinkFrame, 512, 32> toMainNormal;
 LinkFrame linkTxFrame;
 uint8_t linkTxPos = LINK_FRAME_BYTES;
 LinkFrameReader linkReader;
-#ifdef FW_REFACE
+#ifdef FW_NOFACE
 bool linkStarted = true; // the keyboard build's link is in memory, no pins to pick
 #else
 bool linkStarted = false; // the link starts on the pair the main brain is wired to, see board_config.h
@@ -434,7 +434,7 @@ void writeLed(uint8_t r, uint8_t g, uint8_t b) {
   const uint32_t packed = ((uint32_t)r << 16) | ((uint32_t)g << 8) | b;
   if (packed == lastLedWrite) return;
   lastLedWrite = packed;
-#ifndef FW_REFACE
+#ifndef FW_NOFACE
   neopixelWrite(PIN_STATUS_RGB, r, g, b);
 #endif
 }
@@ -797,7 +797,7 @@ void startUsbRole() {
     if (!usbHostActive) usbHostRetryMs = millis() + 3000;
   }
 #endif
-#ifndef FW_REFACE
+#ifndef FW_NOFACE
   if (role == 1) startUsbDevice();
 #endif // on the keyboard the main brain's own code is the USB device
 #endif
@@ -1002,7 +1002,7 @@ void updateDrop() {
 void updateBlock(const UpdBlock &b) {
   updateLastMs = millis();
   if (b.cmd == UPD_CMD_BEGIN) {
-#ifdef FW_REFACE
+#ifdef FW_NOFACE
     updateReply(b.cmd, UPD_ERROR, 0); // the keyboard is flashed over USB by hand, a Bluetooth module image would replace it
     return;
 #endif
@@ -1448,13 +1448,13 @@ void serviceSleep() {
 // ============================================================================================
 void setup() {
   pinMode(PIN_BOOT, INPUT_PULLUP);
-#ifndef FW_REFACE
+#ifndef FW_NOFACE
   neopixelWrite(PIN_STATUS_RGB, 0, 0, 0);
 #endif
   prefs.begin("fwbt", false);
   radioOn = FW_BENCH || prefs.getUChar("radio", 0) == 0;
 
-#ifndef FW_REFACE
+#ifndef FW_NOFACE
   pinMode(PIN_LINK_RX, INPUT_PULLDOWN); // a pin with nothing on it never reads high, serviceLinkPins() starts the link
   pinMode(PIN_LINK_ALT_RX, INPUT_PULLDOWN);
 #endif
@@ -1488,7 +1488,7 @@ void setup() {
     xTaskCreate(connectTaskFn, "bleconn", 6144, nullptr, 1, &connectTask);
   }
 #if !FW_BENCH
-#ifndef FW_REFACE
+#ifndef FW_NOFACE
   if (!radioOn) sleepArm(); // the USB port starts when something is on it. The keyboard never sleeps, its keys and sound share the chip
   else
 #endif

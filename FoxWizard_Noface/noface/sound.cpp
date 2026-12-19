@@ -18,9 +18,9 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
-#include "reface.h"
-#include "reface_config.h"
-#include "reface_pipe.h"
+#include "noface.h"
+#include "noface_config.h"
+#include "noface_pipe.h"
 #include "../../foxwizard_link.h"
 
 extern "C" {
@@ -51,14 +51,14 @@ struct SoundCfg {
   uint16_t patch;
 };
 
-const SoundCfg FACTORY[REFACE_SOUND_CHANNELS] = {
+const SoundCfg FACTORY[NOFACE_SOUND_CHANNELS] = {
     {SRC_PATCH, 4, 100, FX_CHORUS | FX_REVERB | FX_ECHO, 14},
     {SRC_PATCH, 1, 100, FX_CHORUS | FX_REVERB | FX_ECHO, 36},
     {SRC_PATCH, 2, 100, FX_CHORUS | FX_REVERB | FX_ECHO, 128},
     {SRC_PATCH, 1, 100, FX_CHORUS | FX_REVERB | FX_ECHO, 258},
 };
 
-SoundCfg cfg[REFACE_SOUND_CHANNELS];
+SoundCfg cfg[NOFACE_SOUND_CHANNELS];
 portMUX_TYPE cfgMux = portMUX_INITIALIZER_UNLOCKED;
 std::atomic<uint32_t> pendingApply{0};  // bit n: apply channel n's settings
 std::atomic<uint32_t> pendingReload{0}; // bit n: load channel n's samples again
@@ -72,7 +72,7 @@ void loadCfg() {
 }
 
 void saveCfg() {
-  SoundCfg copy[REFACE_SOUND_CHANNELS];
+  SoundCfg copy[NOFACE_SOUND_CHANNELS];
   portENTER_CRITICAL(&cfgMux);
   memcpy(copy, cfg, sizeof(copy));
   portEXIT_CRITICAL(&cfgMux);
@@ -90,7 +90,7 @@ SoundCfg cfgOf(uint8_t ch) {
 }
 
 // ---- Sample files -----------------------------------------------------------------------------------------------------------
-// /snd/cC_II.pcm: a 32 byte header, then the 16-bit mono PCM at REFACE_SAMPLE_RATE.
+// /snd/cC_II.pcm: a 32 byte header, then the 16-bit mono PCM at NOFACE_SAMPLE_RATE.
 struct SampleHeader {
   char magic[4];   // "RFS1"
   uint8_t note;
@@ -119,8 +119,8 @@ bool readHeader(uint8_t ch, uint8_t idx, SampleHeader &h) {
 uint32_t samplesBytes(int skipCh = -1, int skipIdx = -1, uint8_t *countOut = nullptr, uint8_t countCh = 0) {
   uint32_t total = 0;
   uint8_t count = 0;
-  for (uint8_t ch = 0; ch < REFACE_SOUND_CHANNELS; ++ch) {
-    for (uint8_t i = 0; i < REFACE_SAMPLES_PER_CHANNEL; ++i) {
+  for (uint8_t ch = 0; ch < NOFACE_SOUND_CHANNELS; ++ch) {
+    for (uint8_t i = 0; i < NOFACE_SAMPLES_PER_CHANNEL; ++i) {
       SampleHeader h;
       if (!readHeader(ch, i, h)) continue;
       if (ch == countCh) ++count;
@@ -137,18 +137,18 @@ struct Loaded {
   bool present;
   uint8_t note;
 };
-Loaded loaded[REFACE_SOUND_CHANNELS][REFACE_SAMPLES_PER_CHANNEL];
-uint8_t loadedCount[REFACE_SOUND_CHANNELS];
-int8_t firstLoaded[REFACE_SOUND_CHANNELS];
-SoundCfg live[REFACE_SOUND_CHANNELS];     // what AMY has now
-int8_t voiceNote[REFACE_SOUND_CHANNELS][REFACE_SAMPLE_VOICES_MAX];
-uint8_t nextVoice[REFACE_SOUND_CHANNELS];
+Loaded loaded[NOFACE_SOUND_CHANNELS][NOFACE_SAMPLES_PER_CHANNEL];
+uint8_t loadedCount[NOFACE_SOUND_CHANNELS];
+int8_t firstLoaded[NOFACE_SOUND_CHANNELS];
+SoundCfg live[NOFACE_SOUND_CHANNELS];     // what AMY has now
+int8_t voiceNote[NOFACE_SOUND_CHANNELS][NOFACE_SAMPLE_VOICES_MAX];
+uint8_t nextVoice[NOFACE_SOUND_CHANNELS];
 
-uint16_t presetOf(uint8_t ch, uint8_t idx) { return (uint16_t)(REFACE_SAMPLE_PRESET_BASE + ch * REFACE_SAMPLES_PER_CHANNEL + idx); }
-uint16_t oscOf(uint8_t ch, uint8_t v) { return (uint16_t)(REFACE_SAMPLE_OSC_BASE + ch * REFACE_SAMPLE_VOICES_MAX + v); }
+uint16_t presetOf(uint8_t ch, uint8_t idx) { return (uint16_t)(NOFACE_SAMPLE_PRESET_BASE + ch * NOFACE_SAMPLES_PER_CHANNEL + idx); }
+uint16_t oscOf(uint8_t ch, uint8_t v) { return (uint16_t)(NOFACE_SAMPLE_OSC_BASE + ch * NOFACE_SAMPLE_VOICES_MAX + v); }
 
 void stopSampleVoices(uint8_t ch) {
-  for (uint8_t v = 0; v < REFACE_SAMPLE_VOICES_MAX; ++v) {
+  for (uint8_t v = 0; v < NOFACE_SAMPLE_VOICES_MAX; ++v) {
     amy_event e = amy_default_event();
     e.osc = oscOf(ch, v);
     e.velocity = 0;
@@ -185,7 +185,7 @@ void applyChannel(uint8_t ch) {
   e.synth = synth;
   if (c.source == SRC_PATCH) {
     e.patch_number = c.patch;
-    e.num_voices = c.voices < 1 ? 1 : (c.voices > REFACE_SYNTH_VOICES_MAX ? REFACE_SYNTH_VOICES_MAX : c.voices);
+    e.num_voices = c.voices < 1 ? 1 : (c.voices > NOFACE_SYNTH_VOICES_MAX ? NOFACE_SYNTH_VOICES_MAX : c.voices);
     amy_add_event(&e);
     e = amy_default_event();
     e.synth = synth;
@@ -205,7 +205,7 @@ void applyChannel(uint8_t ch) {
 }
 
 void unloadChannel(uint8_t ch) {
-  for (uint8_t i = 0; i < REFACE_SAMPLES_PER_CHANNEL; ++i) {
+  for (uint8_t i = 0; i < NOFACE_SAMPLES_PER_CHANNEL; ++i) {
     if (loaded[ch][i].present) pcm_unload_preset(presetOf(ch, i));
     loaded[ch][i].present = false;
   }
@@ -216,15 +216,15 @@ void unloadChannel(uint8_t ch) {
 // Straight from the file into the PSRAM AMY hands back. Done only after a block has rendered since the voices were stopped.
 void loadChannel(uint8_t ch) {
   unloadChannel(ch);
-  for (uint8_t i = 0; i < REFACE_SAMPLES_PER_CHANNEL; ++i) {
+  for (uint8_t i = 0; i < NOFACE_SAMPLES_PER_CHANNEL; ++i) {
     SampleHeader h;
-    if (!readHeader(ch, i, h) || h.frames == 0 || h.frames > REFACE_SAMPLE_MAX_FRAMES) continue;
+    if (!readHeader(ch, i, h) || h.frames == 0 || h.frames > NOFACE_SAMPLE_MAX_FRAMES) continue;
     char path[24];
     samplePath(ch, i, path);
     File f = LittleFS.open(path, "r");
     if (!f) continue;
     f.seek(sizeof(SampleHeader));
-    int16_t *ram = pcm_load(presetOf(ch, i), h.frames, h.rate ? h.rate : REFACE_SAMPLE_RATE, 1, (float)h.note, 0, 0);
+    int16_t *ram = pcm_load(presetOf(ch, i), h.frames, h.rate ? h.rate : NOFACE_SAMPLE_RATE, 1, (float)h.note, 0, 0);
     if (ram) {
       const size_t want = h.frames * 2;
       const size_t got = f.read((uint8_t *)ram, want);
@@ -243,7 +243,7 @@ void sampleNote(uint8_t ch, uint8_t note, uint8_t vel) {
   if (!loadedCount[ch]) return;
   const SoundCfg &c = live[ch];
   const uint8_t voices = c.voices ? c.voices : cfgOf(ch).voices;
-  const uint8_t pool = voices < 1 ? 1 : (voices > REFACE_SAMPLE_VOICES_MAX ? REFACE_SAMPLE_VOICES_MAX : voices);
+  const uint8_t pool = voices < 1 ? 1 : (voices > NOFACE_SAMPLE_VOICES_MAX ? NOFACE_SAMPLE_VOICES_MAX : voices);
   const bool kit = loadedCount[ch] > 1;
   if (vel == 0) {
     if (kit) return;
@@ -260,7 +260,7 @@ void sampleNote(uint8_t ch, uint8_t note, uint8_t vel) {
   int idx = firstLoaded[ch];
   if (kit) {
     idx = -1;
-    for (uint8_t i = 0; i < REFACE_SAMPLES_PER_CHANNEL; ++i) if (loaded[ch][i].present && loaded[ch][i].note == note) { idx = i; break; }
+    for (uint8_t i = 0; i < NOFACE_SAMPLES_PER_CHANNEL; ++i) if (loaded[ch][i].present && loaded[ch][i].note == note) { idx = i; break; }
     if (idx < 0) return;
   }
   const uint8_t v = (uint8_t)(nextVoice[ch] % pool);
@@ -299,7 +299,7 @@ uint32_t lastMapMs = 0, lastFlowMs = 0, lastNamesMs = 0;
 constexpr uint8_t SOUND_SLOTS_MASK = 0x0F; // USB Host 1-4, bits 0-3 in the slot masks
 
 bool sendControl(uint8_t type, uint8_t d1, uint8_t d2, uint8_t d3) {
-  RefacePipe &p = reface_host_pipe_far();
+  NofacePipe &p = noface_host_pipe_far();
   if (p.availableForWrite() < LINK_FRAME_BYTES) return false;
   const uint8_t pkt[4] = {type, d1, d2, d3};
   LinkFrame f;
@@ -316,14 +316,14 @@ void serviceHostOut() {
   }
   if (now - lastMapMs >= 250) {
     lastMapMs = now;
-    sendControl(CONTROL_PORT_MAP, SOUND_SLOTS_MASK, REFACE_HOST_FW_VERSION, 0);
+    sendControl(CONTROL_PORT_MAP, SOUND_SLOTS_MASK, NOFACE_HOST_FW_VERSION, 0);
     sendControl(CONTROL_HOST_RESTART, RESTART_NONE, 0, 0);
     sendControl(CONTROL_HOST_HUB, 4, 1, 0); // one 4-jack hub, so Patchling shows USB Host 1-4
     sendControl(CONTROL_SLOT_RESERVE, (uint8_t)(reservedSlots & ~SOUND_SLOTS_MASK & 0x7F), 0, 0);
   }
   if (lastNamesMs == 0 || now - lastNamesMs >= 5000) {
     lastNamesMs = now ? now : 1;
-    for (uint8_t s = 0; s < REFACE_SOUND_CHANNELS; ++s) {
+    for (uint8_t s = 0; s < NOFACE_SOUND_CHANNELS; ++s) {
       char name[NAME_CHARS + 1] = {0};
       snprintf(name, sizeof(name), "Sound %u", s + 1);
       for (uint8_t chunk = 0; chunk < NAME_CHUNKS; ++chunk) {
@@ -343,16 +343,16 @@ void portMessage(uint8_t port, const uint32_t *words, uint8_t n) {
     if (cin < 0x08 || cin > 0x0E) continue; // channel voice messages only
     const uint8_t len = (cin == 0x0C || cin == 0x0D) ? 2 : 3;
     if (port == LINK_PORT_ALL) {
-      for (uint8_t ch = 0; ch < REFACE_SOUND_CHANNELS; ++ch) soundMessage(ch, &pkts[i][1], len);
+      for (uint8_t ch = 0; ch < NOFACE_SOUND_CHANNELS; ++ch) soundMessage(ch, &pkts[i][1], len);
     } else {
       const uint8_t slot = hostSlotFromLink(port);
-      if (slot >= 1 && slot <= REFACE_SOUND_CHANNELS) soundMessage((uint8_t)(slot - 1), &pkts[i][1], len);
+      if (slot >= 1 && slot <= NOFACE_SOUND_CHANNELS) soundMessage((uint8_t)(slot - 1), &pkts[i][1], len);
     }
   }
 }
 
 void serviceHostIn() {
-  RefacePipe &p = reface_host_pipe_far();
+  NofacePipe &p = noface_host_pipe_far();
   uint16_t budget = 2048;
   while (budget-- && p.available() > 0) {
     if (!linkReader.feed((uint8_t)p.read())) continue;
@@ -389,18 +389,18 @@ void soundTask(void *) {
   c.ram_caps_delay = MALLOC_CAP_SPIRAM;
   c.ram_caps_sample = MALLOC_CAP_SPIRAM;
   c.ram_caps_sysex = MALLOC_CAP_SPIRAM;
-  c.i2s_bclk = REFACE_I2S_BCK_PIN;
-  c.i2s_lrc = REFACE_I2S_LRCK_PIN;
-  c.i2s_dout = REFACE_I2S_DIN_PIN;
+  c.i2s_bclk = NOFACE_I2S_BCK_PIN;
+  c.i2s_lrc = NOFACE_I2S_LRCK_PIN;
+  c.i2s_dout = NOFACE_I2S_DIN_PIN;
   c.i2s_din = -1;
   c.i2s_mclk = -1;
   amy_start(c);
-#if REFACE_DAC
+#if NOFACE_DAC
   esp32_setup_i2s();
 #endif
 
-  for (uint8_t ch = 0; ch < REFACE_SOUND_CHANNELS; ++ch) {
-    for (uint8_t v = 0; v < REFACE_SAMPLE_VOICES_MAX; ++v) voiceNote[ch][v] = -1;
+  for (uint8_t ch = 0; ch < NOFACE_SOUND_CHANNELS; ++ch) {
+    for (uint8_t v = 0; v < NOFACE_SAMPLE_VOICES_MAX; ++v) voiceNote[ch][v] = -1;
     firstLoaded[ch] = -1;
     loadChannel(ch);
     applyChannel(ch);
@@ -411,13 +411,13 @@ void soundTask(void *) {
     serviceHostIn();
     serviceHostOut();
     const uint32_t apply = pendingApply.exchange(0);
-    for (uint8_t ch = 0; ch < REFACE_SOUND_CHANNELS; ++ch) if (apply & (1u << ch)) applyChannel(ch);
+    for (uint8_t ch = 0; ch < NOFACE_SOUND_CHANNELS; ++ch) if (apply & (1u << ch)) applyChannel(ch);
     if (reloadAfterBlock) { // the voices were stopped a block ago, nothing plays these samples now
-      for (uint8_t ch = 0; ch < REFACE_SOUND_CHANNELS; ++ch) if (reloadAfterBlock & (1u << ch)) loadChannel(ch);
+      for (uint8_t ch = 0; ch < NOFACE_SOUND_CHANNELS; ++ch) if (reloadAfterBlock & (1u << ch)) loadChannel(ch);
       reloadAfterBlock = 0;
     }
     const uint32_t reload = pendingReload.exchange(0);
-    for (uint8_t ch = 0; ch < REFACE_SOUND_CHANNELS; ++ch) if (reload & (1u << ch)) stopSampleVoices(ch);
+    for (uint8_t ch = 0; ch < NOFACE_SOUND_CHANNELS; ++ch) if (reload & (1u << ch)) stopSampleVoices(ch);
     reloadAfterBlock = reload;
 
     int16_t *block = amy_update();
@@ -425,7 +425,7 @@ void soundTask(void *) {
       int32_t v = (int32_t)block[i] * 2;
       block[i] = (int16_t)(v > 32767 ? 32767 : (v < -32768 ? -32768 : v));
     }
-#if REFACE_DAC
+#if NOFACE_DAC
     amy_i2s_write((const uint8_t *)block, AMY_BLOCK_SIZE * AMY_NCHANS * sizeof(int16_t)); // waits for room, paces the task
 #else
     vTaskDelay(pdMS_TO_TICKS(AMY_BLOCK_SIZE * 1000 / AMY_SAMPLE_RATE)); // no DAC: a block's worth of time instead
@@ -458,7 +458,7 @@ void replySoundData(uint8_t port, uint8_t ch) {
   uint8_t count = 0;
   const uint32_t used = samplesBytes(-1, -1, &count, ch);
   const uint32_t usedKb = (used + 1023) / 1024;
-  const uint32_t freeKb = usedKb >= REFACE_SAMPLES_TOTAL_KB ? 0 : REFACE_SAMPLES_TOTAL_KB - usedKb;
+  const uint32_t freeKb = usedKb >= NOFACE_SAMPLES_TOTAL_KB ? 0 : NOFACE_SAMPLES_TOTAL_KB - usedKb;
   beginReply(CMD_SOUND_DATA);
   appendReply(ch);
   appendReply(c.source);
@@ -477,20 +477,20 @@ void replySoundData(uint8_t port, uint8_t ch) {
 
 }  // namespace
 
-void refaceSysex(uint8_t port, uint8_t cmd, const uint8_t *p, uint8_t len) {
+void nofaceSysex(uint8_t port, uint8_t cmd, const uint8_t *p, uint8_t len) {
   switch (cmd) {
     case CMD_SOUND_GET:
-      if (len < 1 || p[0] >= REFACE_SOUND_CHANNELS) return;
+      if (len < 1 || p[0] >= NOFACE_SOUND_CHANNELS) return;
       replySoundData(port, p[0]);
       return;
 
     case CMD_SOUND_SET: {
-      if (len < 7 || p[0] >= REFACE_SOUND_CHANNELS || p[1] > SRC_SAMPLES) { sendAck(port, cmd, ACK_BAD_DATA, 0, 0); return; }
+      if (len < 7 || p[0] >= NOFACE_SOUND_CHANNELS || p[1] > SRC_SAMPLES) { sendAck(port, cmd, ACK_BAD_DATA, 0, 0); return; }
       const uint8_t ch = p[0];
       SoundCfg c;
       c.source = p[1];
       c.patch = (uint16_t)(p[2] | (p[3] << 7));
-      const uint8_t maxVoices = c.source == SRC_PATCH ? REFACE_SYNTH_VOICES_MAX : REFACE_SAMPLE_VOICES_MAX;
+      const uint8_t maxVoices = c.source == SRC_PATCH ? NOFACE_SYNTH_VOICES_MAX : NOFACE_SAMPLE_VOICES_MAX;
       c.voices = p[4] < 1 ? 1 : (p[4] > maxVoices ? maxVoices : p[4]);
       c.level = p[5] & 0x7F;
       c.fx = p[6] & 0x07;
@@ -506,15 +506,15 @@ void refaceSysex(uint8_t port, uint8_t cmd, const uint8_t *p, uint8_t len) {
 
     case CMD_SAMPLE_BEGIN: {
       uploadDrop();
-      if (len < 6 || p[0] >= REFACE_SOUND_CHANNELS || p[1] >= REFACE_SAMPLES_PER_CHANNEL) { sendAck(port, cmd, ACK_BAD_DATA, 0, 0); return; }
+      if (len < 6 || p[0] >= NOFACE_SOUND_CHANNELS || p[1] >= NOFACE_SAMPLES_PER_CHANNEL) { sendAck(port, cmd, ACK_BAD_DATA, 0, 0); return; }
       const uint32_t frames = (uint32_t)p[3] | ((uint32_t)p[4] << 7) | ((uint32_t)p[5] << 14);
-      if (frames == 0 || frames > REFACE_SAMPLE_MAX_FRAMES) { sendAck(port, cmd, ACK_BAD_DATA, 0, 0); return; }
-      if (samplesBytes(p[0], p[1]) + frames * 2 > REFACE_SAMPLES_TOTAL_KB * 1024) { sendAck(port, cmd, ACK_FULL, 0, 0); return; }
+      if (frames == 0 || frames > NOFACE_SAMPLE_MAX_FRAMES) { sendAck(port, cmd, ACK_BAD_DATA, 0, 0); return; }
+      if (samplesBytes(p[0], p[1]) + frames * 2 > NOFACE_SAMPLES_TOTAL_KB * 1024) { sendAck(port, cmd, ACK_FULL, 0, 0); return; }
       SampleHeader h = {};
       memcpy(h.magic, "RFS1", 4);
       h.note = p[2] & 0x7F;
       h.frames = frames;
-      h.rate = REFACE_SAMPLE_RATE;
+      h.rate = NOFACE_SAMPLE_RATE;
       for (uint8_t i = 0; i < 16 && 6 + i < len; ++i) h.name[i] = (char)((p[6 + i] >= 0x20 && p[6 + i] <= 0x7E) ? p[6 + i] : '?');
       LittleFS.mkdir("/snd");
       up.file = LittleFS.open(UPLOAD_TMP, "w");
@@ -561,8 +561,8 @@ void refaceSysex(uint8_t port, uint8_t cmd, const uint8_t *p, uint8_t len) {
     }
 
     case CMD_SAMPLE_CLEAR: {
-      if (len < 1 || p[0] >= REFACE_SOUND_CHANNELS) { sendAck(port, cmd, ACK_BAD_DATA, 0, 0); return; }
-      for (uint8_t i = 0; i < REFACE_SAMPLES_PER_CHANNEL; ++i) {
+      if (len < 1 || p[0] >= NOFACE_SOUND_CHANNELS) { sendAck(port, cmd, ACK_BAD_DATA, 0, 0); return; }
+      for (uint8_t i = 0; i < NOFACE_SAMPLES_PER_CHANNEL; ++i) {
         char path[24];
         samplePath(p[0], i, path);
         if (LittleFS.exists(path)) LittleFS.remove(path);
@@ -573,7 +573,7 @@ void refaceSysex(uint8_t port, uint8_t cmd, const uint8_t *p, uint8_t len) {
     }
 
     case CMD_SAMPLE_INFO: {
-      if (len < 2 || p[0] >= REFACE_SOUND_CHANNELS || p[1] >= REFACE_SAMPLES_PER_CHANNEL) return;
+      if (len < 2 || p[0] >= NOFACE_SOUND_CHANNELS || p[1] >= NOFACE_SAMPLES_PER_CHANNEL) return;
       SampleHeader h = {};
       const bool present = readHeader(p[0], p[1], h);
       beginReply(CMD_SAMPLE_INFO_DATA);
@@ -593,20 +593,20 @@ void refaceSysex(uint8_t port, uint8_t cmd, const uint8_t *p, uint8_t len) {
     case CMD_PANEL_GET: { // the panel's readings, for testing: screen address, battery, pots, stick
       auto two = [](uint16_t v) { appendReply(v & 0x7F); appendReply((v >> 7) & 0x7F); };
       beginReply(CMD_PANEL_DATA);
-      appendReply(refacePanel.oledAddress & 0x7F);
-      two(refacePanel.batteryMv < 0 ? 0 : (uint16_t)refacePanel.batteryMv);
-      two(refacePanel.velPot);
-      two(refacePanel.ceilingPot);
-      two(refacePanel.joyX);
-      two(refacePanel.joyY);
-      appendReply(refacePanel.stickLeft);
-      appendReply(refacePanel.spare);
-      appendReply((uint8_t)(refacePanel.octave + 2));
+      appendReply(nofacePanel.oledAddress & 0x7F);
+      two(nofacePanel.batteryMv < 0 ? 0 : (uint16_t)nofacePanel.batteryMv);
+      two(nofacePanel.velPot);
+      two(nofacePanel.ceilingPot);
+      two(nofacePanel.joyX);
+      two(nofacePanel.joyY);
+      appendReply(nofacePanel.stickLeft);
+      appendReply(nofacePanel.spare);
+      appendReply((uint8_t)(nofacePanel.octave + 2));
       sendReply(port);
       return;
     }
 
-    case CMD_DOWNLOAD: { // restart into the chip's own USB download mode, so flash_reface.sh needs no buttons
+    case CMD_DOWNLOAD: { // restart into the chip's own USB download mode, so flash_noface.sh needs no buttons
       static const uint8_t WORD[5] = {'F', 'L', 'A', 'S', 'H'};
       if (len != 5 || memcmp(p, WORD, 5) != 0) return;
       delay(50); // the reply path is idle, let USB settle
@@ -620,11 +620,11 @@ void refaceSysex(uint8_t port, uint8_t cmd, const uint8_t *p, uint8_t len) {
   }
 }
 
-void refaceFactoryReset() {
-  refaceKeybedFactoryReset();
+void nofaceFactoryReset() {
+  nofaceKeybedFactoryReset();
   uploadDrop();
-  for (uint8_t ch = 0; ch < REFACE_SOUND_CHANNELS; ++ch) {
-    for (uint8_t i = 0; i < REFACE_SAMPLES_PER_CHANNEL; ++i) {
+  for (uint8_t ch = 0; ch < NOFACE_SOUND_CHANNELS; ++ch) {
+    for (uint8_t i = 0; i < NOFACE_SAMPLES_PER_CHANNEL; ++i) {
       char path[24];
       samplePath(ch, i, path);
       if (LittleFS.exists(path)) LittleFS.remove(path);
@@ -638,10 +638,10 @@ void refaceFactoryReset() {
   pendingApply.fetch_or(0x0F);
 }
 
-// The main brain's setup() calls refaceBegin() before it mounts the flash area, so the sound task mounts it first. LittleFS keeps
+// The main brain's setup() calls nofaceBegin() before it mounts the flash area, so the sound task mounts it first. LittleFS keeps
 // one mount for both.
-void refaceSoundStart() {
-  refaceFsBegin();
+void nofaceSoundStart() {
+  nofaceFsBegin();
   LittleFS.mkdir("/snd");
   loadCfg();
   xTaskCreatePinnedToCore(soundTask, "sound", 12288, nullptr, 4, nullptr, 0);

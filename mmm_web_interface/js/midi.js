@@ -1030,7 +1030,7 @@ export class DeviceLink extends EventTarget {
     return this._sendMutating(CMD.SET_FEATURE, [type, ...pack7(bytes)], checksum7(bytes));
   }
 
-  // Sound engine (keyboard build only, see FoxWizard_Reface/SOUND_PROTOCOL.md). A unit without one ignores these.
+  // Sound engine (keyboard build only, see FoxWizard_Noface/SOUND_PROTOCOL.md). A unit without one ignores these.
 
   /** One channel's sound settings, or null when the unit does not answer. */
   async getSound(ch) {

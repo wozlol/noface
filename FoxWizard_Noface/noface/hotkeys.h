@@ -4,7 +4,7 @@
 // C2-B2 play and setup, C3-A3 Stutter (longest on the left), C4-C5 Looper (the Launchpad side column's order).
 
 #include <stdint.h>
-#include "reface.h"
+#include "noface.h"
 
 enum : uint8_t {
   HK_NONE = 0,
@@ -21,59 +21,59 @@ enum : uint8_t {
   HK_USB_ROLE,    // held 2 s: the USB port Device or Host, then a restart
 };
 
-struct RefaceHotkey { uint8_t kind, type, a; const char *name; };
+struct NofaceHotkey { uint8_t kind, type, a; const char *name; };
 
-static const RefaceHotkey REFACE_HOTKEYS[37] = {
+static const NofaceHotkey NOFACE_HOTKEYS[37] = {
   // C2 octave: play and setup
   {HK_OCT_DOWN, 0, 0, "Octave Down"},                               // C2
   {HK_KEY_CH_DOWN, 0, 0, "Key Ch Down"},                            // C#2
   {HK_OCT_UP, 0, 0, "Octave Up"},                                   // D2
   {HK_KEY_CH_UP, 0, 0, "Key Ch Up"},                                // D#2
-  {HK_MAIN, REFACE_ACT_PANIC, 0, "Panic"},                          // E2
+  {HK_MAIN, NOFACE_ACT_PANIC, 0, "Panic"},                          // E2
   {HK_SPARE_NEXT, 0, 0, "Spare Button"},                            // F2
   {HK_STICK_LEFT, 0, 0, "Stick Right"},                             // F#2
-  {HK_MAIN, REFACE_ACT_ECHO_TOGGLE, 0, "Echo On/Off"},              // G2
-  {HK_MAIN, REFACE_ACT_ARP_DIV_STEP, 0, "Arp Slower"},              // G#2
-  {HK_MAIN, REFACE_ACT_TAP_TEMPO, 0, "Tap Tempo"},                  // A2
-  {HK_MAIN, REFACE_ACT_ARP_DIV_STEP, 1, "Arp Faster"},              // A#2
+  {HK_MAIN, NOFACE_ACT_ECHO_TOGGLE, 0, "Echo On/Off"},              // G2
+  {HK_MAIN, NOFACE_ACT_ARP_DIV_STEP, 0, "Arp Slower"},              // G#2
+  {HK_MAIN, NOFACE_ACT_TAP_TEMPO, 0, "Tap Tempo"},                  // A2
+  {HK_MAIN, NOFACE_ACT_ARP_DIV_STEP, 1, "Arp Faster"},              // A#2
   {HK_BLUETOOTH, 0, 0, "Bluetooth"},                                // B2
   // C3 octave: Stutter while held
-  {HK_MAIN, REFACE_ACT_STUTTER_LENGTH, 5, "Stutter 4 Bars"},        // C3
-  {HK_MAIN, REFACE_ACT_BPM, 0, "BPM Down"},    // C#3
-  {HK_MAIN, REFACE_ACT_STUTTER_LENGTH, 4, "Stutter 2 Bars"},        // D3
-  {HK_MAIN, REFACE_ACT_BPM, 1, "BPM Up"},      // D#3
-  {HK_MAIN, REFACE_ACT_STUTTER_LENGTH, 3, "Stutter 1 Bar"},         // E3
-  {HK_MAIN, REFACE_ACT_STUTTER_LENGTH, 2, "Stutter 1/2 Bar"},       // F3
-  {HK_MAIN, REFACE_ACT_BARS, 0, "Bars Down"},  // F#3
-  {HK_MAIN, REFACE_ACT_STUTTER_LENGTH, 1, "Stutter 1/4 Bar"},       // G3
-  {HK_MAIN, REFACE_ACT_BARS, 1, "Bars Up"},    // G#3
-  {HK_MAIN, REFACE_ACT_STUTTER_LENGTH, 0, "Stutter 1/8 Bar"},       // A3
+  {HK_MAIN, NOFACE_ACT_STUTTER_LENGTH, 5, "Stutter 4 Bars"},        // C3
+  {HK_MAIN, NOFACE_ACT_BPM, 0, "BPM Down"},    // C#3
+  {HK_MAIN, NOFACE_ACT_STUTTER_LENGTH, 4, "Stutter 2 Bars"},        // D3
+  {HK_MAIN, NOFACE_ACT_BPM, 1, "BPM Up"},      // D#3
+  {HK_MAIN, NOFACE_ACT_STUTTER_LENGTH, 3, "Stutter 1 Bar"},         // E3
+  {HK_MAIN, NOFACE_ACT_STUTTER_LENGTH, 2, "Stutter 1/2 Bar"},       // F3
+  {HK_MAIN, NOFACE_ACT_BARS, 0, "Bars Down"},  // F#3
+  {HK_MAIN, NOFACE_ACT_STUTTER_LENGTH, 1, "Stutter 1/4 Bar"},       // G3
+  {HK_MAIN, NOFACE_ACT_BARS, 1, "Bars Up"},    // G#3
+  {HK_MAIN, NOFACE_ACT_STUTTER_LENGTH, 0, "Stutter 1/8 Bar"},       // A3
   {HK_KNOB_MODE, 0, 0, "Knob"},                                      // A#3
   {HK_NONE, 0, 0, nullptr},                                         // B3
   // C4 octave: Looper
-  {HK_MAIN, REFACE_ACT_LOOPER, REFACE_LOOP_PLAY_ARM_REC, "Play/Arm/Rec"},       // C4
+  {HK_MAIN, NOFACE_ACT_LOOPER, NOFACE_LOOP_PLAY_ARM_REC, "Play/Arm/Rec"},       // C4
   {HK_NONE, 0, 0, nullptr},                                                    // C#4
-  {HK_MAIN, REFACE_ACT_LOOPER, REFACE_LOOP_STOP_CLEAR_UNDO, "Stop/Clear/Undo"}, // D4
+  {HK_MAIN, NOFACE_ACT_LOOPER, NOFACE_LOOP_STOP_CLEAR_UNDO, "Stop/Clear/Undo"}, // D4
   {HK_NONE, 0, 0, nullptr},                                                    // D#4
-  {HK_MAIN, REFACE_ACT_LOOPER, REFACE_LOOP_UN_OVERDUB, "Layer Undo"},          // E4
-  {HK_MAIN, REFACE_ACT_LOOPER, REFACE_LOOP_RE_OVERDUB, "Layer Redo"},          // F4
+  {HK_MAIN, NOFACE_ACT_LOOPER, NOFACE_LOOP_UN_OVERDUB, "Layer Undo"},          // E4
+  {HK_MAIN, NOFACE_ACT_LOOPER, NOFACE_LOOP_RE_OVERDUB, "Layer Redo"},          // F4
   {HK_NONE, 0, 0, nullptr},                                                    // F#4
-  {HK_MAIN, REFACE_ACT_LOOPER, REFACE_LOOP_HALF, "Loop Half"},                 // G4
+  {HK_MAIN, NOFACE_ACT_LOOPER, NOFACE_LOOP_HALF, "Loop Half"},                 // G4
   {HK_NONE, 0, 0, nullptr},                                                    // G#4
-  {HK_MAIN, REFACE_ACT_LOOPER, REFACE_LOOP_DOUBLE, "Loop Double"},             // A4
+  {HK_MAIN, NOFACE_ACT_LOOPER, NOFACE_LOOP_DOUBLE, "Loop Double"},             // A4
   {HK_NONE, 0, 0, nullptr},                                                    // A#4
-  {HK_MAIN, REFACE_ACT_LOOPER, REFACE_LOOP_NOTE_DELETE, "Note Delete"},        // B4
+  {HK_MAIN, NOFACE_ACT_LOOPER, NOFACE_LOOP_NOTE_DELETE, "Note Delete"},        // B4
   {HK_USB_ROLE, 0, 0, "Hold: USB Port"},                                       // C5
 };
 
 // The Guide while Shift is on, one page per octave, stepping on by itself every 2 s. Each page lists its keys in order from its first key.
-static const char *const REFACE_GUIDE[3][3] = {
+static const char *const NOFACE_GUIDE[3][3] = {
   {"C2 Oct- Ch- Oct+ Ch+", "Panic Spare Stick Echo", "Arp- Tap Arp+ BT"},
   {"C3 St4 Bpm- St2 Bpm+", "St1 St1/2 Bar- St1/4", "Bar+ St1/8 Knob"},
   {"C4 Play Stop Undo Redo", "Half Dbl NoteDel", "C5 Next, Hold: USB"},
 };
 
 enum : uint8_t { SPARE_LOOPER = 0, SPARE_SUSTAIN, SPARE_SUSTAIN_TOGGLE, SPARE_COUNT };
-static const char *const REFACE_SPARE_NAMES[SPARE_COUNT] = {"Looper", "Sustain", "Sustain Toggle"};
+static const char *const NOFACE_SPARE_NAMES[SPARE_COUNT] = {"Looper", "Sustain", "Sustain Toggle"};
 enum : uint8_t { STICK_CC11 = 0, STICK_CC7, STICK_COUNT };
-static const char *const REFACE_STICK_NAMES[STICK_COUNT] = {"CC11 Exp", "CC7 Vol"};
+static const char *const NOFACE_STICK_NAMES[STICK_COUNT] = {"CC11 Exp", "CC7 Vol"};

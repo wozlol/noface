@@ -60,8 +60,8 @@
 */
 
 #include <Arduino.h>
-#ifdef FW_REFACE
-#include "src/reface/reface_platform.h" // the keyboard build: the same router on an ESP32-S3, see ../FoxWizard_Reface/README.md
+#ifdef FW_NOFACE
+#include "src/noface/noface_platform.h" // the keyboard build: the same router on an ESP32-S3, see ../FoxWizard_Noface/README.md
 #else
 #include "board_check.h" // stops the build with the Tools setting to change if one is wrong
 #include <Adafruit_TinyUSB.h>
@@ -80,11 +80,11 @@
 #include "src/usb_coalesce.h"
 #include "src/ble_slots.h"
 #include "src/fw_relay.h"
-#ifndef FW_REFACE
+#ifndef FW_NOFACE
 #include "hardware/watchdog.h"
-// The keyboard build keeps these big tables in PSRAM (reface_platform.h). Here they are plain globals, as they always were.
-template <typename T> using RefaceType = T;
-#define REFACE_PSRAM(type, name) RefaceType<type> name
+// The keyboard build keeps these big tables in PSRAM (noface_platform.h). Here they are plain globals, as they always were.
+template <typename T> using NofaceType = T;
+#define NOFACE_PSRAM(type, name) NofaceType<type> name
 #endif
 
 // ============================================================================================
@@ -383,7 +383,7 @@ ActivityLed ledOut = {PIN_LED_OUT, LED_OUT_MAX, LED_OUT_MAX};
 ActivityLed ledUsb = {PIN_LED_USB, LED_USB_MAX, LED_USB_MAX};
 ActivityLed ledIn = {PIN_LED_IN, LED_IN_MAX, LED_IN_MAX};
 
-REFACE_PSRAM(PendingMsg[PORT_COUNT][MAX_PENDING], pending); // one dedup table per output port
+NOFACE_PSRAM(PendingMsg[PORT_COUNT][MAX_PENDING], pending); // one dedup table per output port
 uint8_t pendingCount[PORT_COUNT] = {0};
 
 SysexState dinSysex;
@@ -662,7 +662,7 @@ struct EchoSettings {
 };
 #pragma pack(pop)
 EchoSettings echoSettings;
-REFACE_PSRAM(fw::EchoEngine, echoEngine);
+NOFACE_PSRAM(fw::EchoEngine, echoEngine);
 uint16_t echoRouteIdx = 0xFFFF; // the route with Echo on, 0xFFFF none
 int8_t echoLatched = -1;        // the division square latched, -1 the default
 bool echoCcHeld[ARP_SQUARES + 1]; // a CC trigger held at 64 and up, so a stream of values acts once
@@ -765,7 +765,7 @@ uint8_t rrOrderPool[fw::kRrOrderPoolBytes]; // 1.108: Round Robin Priority chann
 // The linker script reserves 2 KB for the main stack (__StackBottom to __StackTop), but with only core 0 running, as here, arduino-pico
 // gives core 0 the whole 8 KB scratch block, down to __StackLimit (its docs: "in single core mode, core 0 has the full 8KB of stack space").
 // The readout follows the real floor. A sketch that adds setup1/loop1 splits that 8 KB in two, redo the stack numbers then.
-#ifndef FW_REFACE
+#ifndef FW_NOFACE
 extern "C" char __StackBottom, __StackTop, __StackLimit;
 #endif
 uint32_t heapLowestFree = 0xFFFFFFFF;
@@ -777,7 +777,7 @@ uint16_t lastRestartCrumb = 0; // 0: power on or a restart the unit asked for, e
 uint32_t lastFaultPc = 0;      // 1.112: the address a hard fault stopped at, 0 if the last restart was not one
 bool lastFaultSeen = false;
 
-REFACE_PSRAM(fw::RollingHistory, stutterHistory);
+NOFACE_PSRAM(fw::RollingHistory, stutterHistory);
 fw::HistoryRepeater stutterRepeater;
 uint16_t stutterRouteIdx = 0xFFFF;
 // Squares held, last pressed on top. ARP_SQUARES = the default square. ARP_SQUARES+1 and up = the
@@ -961,7 +961,7 @@ struct NoteHoldStack {
   uint8_t pressures[NOTE_STACK_DEPTH];
   uint8_t count = 0;
 };
-REFACE_PSRAM(NoteHoldStack[4][16], noteStacks); // [TRS/DIN, USB Device, USB Host, TRS 2][channel]
+NOFACE_PSRAM(NoteHoldStack[4][16], noteStacks); // [TRS/DIN, USB Device, USB Host, TRS 2][channel]
 
 // Mono Retrig / Round Robin — per-route note tracking.
 // One shared small table per route serves both features, keyed by the input note number:
@@ -1396,7 +1396,7 @@ void handleMonoRetrigNote(uint16_t routeIndex, const RouteData &r, uint8_t note,
 // Defaults / EEPROM persistence
 // ============================================================================================
 void setFactoryDefaults() {
-#ifdef FW_REFACE
+#ifdef FW_NOFACE
   globalSettings.mode = MODE_ROUTER; // the keyboard: its keys come in on DIN In, and Router sends them to every port
 #else
   globalSettings.mode = MODE_USB_ADAPTOR;
@@ -3162,7 +3162,7 @@ bool beforeRouteTap(uint16_t i, bool on, uint8_t note, uint8_t velocity) {
 // ============================================================================================
 constexpr uint32_t LOOP_DOUBLE_TAP_MS = 1000; // ARPnMIDI's window
 constexpr uint32_t LOOP_HOLD_MS = 500;
-REFACE_PSRAM(fw::Looper, looper);
+NOFACE_PSRAM(fw::Looper, looper);
 fw::LoopLockDriver loopLockDriver;
 // 1.77: while a loop is recording, armed or playing the arps keep one beat grid. A new phrase doesn't
 // plant a new one, which is what put a loop and an arp out of step after any gap between notes (ARPnMIDI's
@@ -4176,8 +4176,8 @@ void loadLoop() {
 // At power on: the flash area, then the saved loop. A firmware update's staged file is already
 // installed by the time this runs, so it's removed to give the loop room.
 void looperStorageBegin() {
-#ifdef FW_REFACE
-  loopFsReady = refaceFsBegin();
+#ifdef FW_NOFACE
+  loopFsReady = nofaceFsBegin();
 #else
   loopFsReady = LittleFS.begin();
 #endif
@@ -4191,7 +4191,7 @@ void looperStorageBegin() {
 // Before a firmware update stages itself: if the flash area can't fit both, the saved loop goes.
 void looperStorageMakeRoom(uint32_t firmwareBytes) {
   if (!loopFsReady) return;
-#ifdef FW_REFACE
+#ifdef FW_NOFACE
   return; // the keyboard takes no firmware over MIDI, and its flash area has room for the loop and the samples
 #else
   FSInfo info;
@@ -5087,19 +5087,19 @@ void runAction(uint16_t routeIndex, const MapAction &act, uint8_t phase, uint8_t
   flushPending();
 }
 
-#ifdef FW_REFACE
+#ifdef FW_NOFACE
 // The keyboard's Shift + key actions and its Spare button. Looper, Stutter, Panic, Echo and Tap Tempo act once, Live Channel
 // and Arp speed act on every route the keys reach (TRS/DIN In, channel 1).
-static_assert(ACT_LOOPER == REFACE_ACT_LOOPER && ACT_TAP_TEMPO == REFACE_ACT_TAP_TEMPO && ACT_LIVE_CHANNEL_STEP == REFACE_ACT_LIVE_CHANNEL_STEP &&
-              ACT_ARP_DIV_STEP == REFACE_ACT_ARP_DIV_STEP && ACT_STUTTER_LENGTH == REFACE_ACT_STUTTER_LENGTH &&
-              ACT_ECHO_TOGGLE == REFACE_ACT_ECHO_TOGGLE && ACT_PANIC == REFACE_ACT_PANIC, "reface.h action numbers");
-static_assert(LOOP_ACT_BUTTON == REFACE_LOOP_BUTTON && LOOP_ACT_PLAY_ARM_REC == REFACE_LOOP_PLAY_ARM_REC &&
-              LOOP_ACT_STOP_CLEAR_UNDO == REFACE_LOOP_STOP_CLEAR_UNDO && LOOP_ACT_UN_OVERDUB == REFACE_LOOP_UN_OVERDUB &&
-              LOOP_ACT_RE_OVERDUB == REFACE_LOOP_RE_OVERDUB && LOOP_ACT_DOUBLE == REFACE_LOOP_DOUBLE &&
-              LOOP_ACT_HALF == REFACE_LOOP_HALF && LOOP_ACT_NOTE_DELETE == REFACE_LOOP_NOTE_DELETE, "reface.h looper numbers");
+static_assert(ACT_LOOPER == NOFACE_ACT_LOOPER && ACT_TAP_TEMPO == NOFACE_ACT_TAP_TEMPO && ACT_LIVE_CHANNEL_STEP == NOFACE_ACT_LIVE_CHANNEL_STEP &&
+              ACT_ARP_DIV_STEP == NOFACE_ACT_ARP_DIV_STEP && ACT_STUTTER_LENGTH == NOFACE_ACT_STUTTER_LENGTH &&
+              ACT_ECHO_TOGGLE == NOFACE_ACT_ECHO_TOGGLE && ACT_PANIC == NOFACE_ACT_PANIC, "noface.h action numbers");
+static_assert(LOOP_ACT_BUTTON == NOFACE_LOOP_BUTTON && LOOP_ACT_PLAY_ARM_REC == NOFACE_LOOP_PLAY_ARM_REC &&
+              LOOP_ACT_STOP_CLEAR_UNDO == NOFACE_LOOP_STOP_CLEAR_UNDO && LOOP_ACT_UN_OVERDUB == NOFACE_LOOP_UN_OVERDUB &&
+              LOOP_ACT_RE_OVERDUB == NOFACE_LOOP_RE_OVERDUB && LOOP_ACT_DOUBLE == NOFACE_LOOP_DOUBLE &&
+              LOOP_ACT_HALF == NOFACE_LOOP_HALF && LOOP_ACT_NOTE_DELETE == NOFACE_LOOP_NOTE_DELETE, "noface.h looper numbers");
 
 // The loop's length in bars for the screen, as Double and Half count it. With no loop, the Length the next take gets, 0 Free.
-uint8_t refaceLoopBars() {
+uint8_t nofaceLoopBars() {
   const fw::LoopTrackState &t = looper.track(0);
   if (t.count == 0 || t.hidden || t.lengthUs == 0) return looperSettings.bars <= 16 ? looperSettings.bars : 0;
   const uint32_t barUs = looperBarUs();
@@ -5108,7 +5108,7 @@ uint8_t refaceLoopBars() {
 }
 
 // Shift + the Bars keys: with a loop, Double and Half. With none, the next take's Length steps Free, 1, 2, 4, 8, 16.
-void refaceStepBars(bool up) {
+void nofaceStepBars(bool up) {
   const fw::LoopTrackState &t = looper.track(0);
   if (t.count && !t.hidden && t.lengthUs) { looperResize(up); return; }
   static const uint8_t STEPS[6] = {0, 1, 2, 4, 8, 16};
@@ -5120,19 +5120,19 @@ void refaceStepBars(bool up) {
   if (looper.recordingArmed()) looper.setRecordFixedLengthUs(STEPS[i] ? looperBarUs() * STEPS[i] : 0);
 }
 
-void refaceServiceHotkeys() {
+void nofaceServiceHotkeys() {
   uint8_t type, a;
   bool down;
-  while (refaceHotkeyPop(type, a, down)) {
+  while (nofaceHotkeyPop(type, a, down)) {
     switch (type) {
-      case REFACE_ACT_BPM:
+      case NOFACE_ACT_BPM:
         if (down) {
           const int bpm = (globalSettings.bpm ? globalSettings.bpm : 120) + (a ? 1 : -1);
           globalSettings.bpm = (uint16_t)(bpm < 20 ? 20 : (bpm > 300 ? 300 : bpm)); // kept until Save to Device, like Tap Tempo
           applyClockConfig();
         }
         break;
-      case REFACE_ACT_BARS: if (down) refaceStepBars(a != 0); break;
+      case NOFACE_ACT_BARS: if (down) nofaceStepBars(a != 0); break;
       case ACT_LOOPER: looperAction(a, down); break;
       case ACT_STUTTER_LENGTH: if (a < STUTTER_LENGTH_PRESETS) stutterPress(ARP_SQUARES + 1 + a, down); break;
       case ACT_PANIC: if (down) sendPanic(); break;
@@ -7106,8 +7106,8 @@ void handleSysexCommand(uint8_t sourcePort, const uint8_t *cmdBuf, uint8_t cmdLe
       resetButtonRuntimeState();
       applyClockConfig();
       saveToFlash();
-#ifdef FW_REFACE
-      refaceFactoryReset(); // the four sounds and their samples go back to how they came
+#ifdef FW_NOFACE
+      nofaceFactoryReset(); // the four sounds and their samples go back to how they came
 #endif
       sendAck(sourcePort, cmd, ACK_OK, 0, 0);
       allLedConfirmationFlashes();
@@ -7118,7 +7118,7 @@ void handleSysexCommand(uint8_t sourcePort, const uint8_t *cmdBuf, uint8_t cmdLe
     // file, so a failed or abandoned transfer leaves the running firmware untouched.
     case CMD_FW_BEGIN: {
       if (payloadLen < 35) { sendAck(sourcePort, cmd, ACK_ERR_BAD_DATA, 0, 0); break; }
-#ifdef FW_REFACE
+#ifdef FW_NOFACE
       sendAck(sourcePort, cmd, ACK_ERR_UPDATE, 0, 0); // the keyboard is flashed over USB by hand, never with a FoxWizard image
       break;
 #endif
@@ -7180,8 +7180,8 @@ void handleSysexCommand(uint8_t sourcePort, const uint8_t *cmdBuf, uint8_t cmdLe
     }
 
     default:
-#ifdef FW_REFACE
-      refaceSysex(sourcePort, cmd, payload, payloadLen); // the sound engine's commands, see ../FoxWizard_Reface/SOUND_PROTOCOL.md
+#ifdef FW_NOFACE
+      nofaceSysex(sourcePort, cmd, payload, payloadLen); // the sound engine's commands, see ../FoxWizard_Noface/SOUND_PROTOCOL.md
 #endif
       break; // unknown command, ignore
   }
@@ -7423,7 +7423,7 @@ void serviceStuckNoteGuard() {
 // few input messages, instead of waiting for a long run of input to finish (1.84).
 // A hard fault saves the address it stopped at and restarts the unit at once, instead of sitting there until the watchdog fires. The
 // watchdog's scratch registers survive the restart: 2 holds the stage with a marker in its top half, 3 the address.
-#ifndef FW_REFACE
+#ifndef FW_NOFACE
 extern "C" __attribute__((naked)) void isr_hardfault(void) {
   __asm volatile(
     ".syntax unified\n"
@@ -7449,9 +7449,9 @@ extern "C" __attribute__((naked)) void isr_hardfault(void) {
 
 #endif
 
-#ifdef FW_REFACE
+#ifdef FW_NOFACE
 void paintStack() {}
-uint16_t stackUsedBytes() { return refaceLoopStackUsed(); }
+uint16_t stackUsedBytes() { return nofaceLoopStackUsed(); }
 #else
 void paintStack() {
   const uint8_t *sp = (const uint8_t *)__builtin_frame_address(0);
@@ -8355,8 +8355,8 @@ void onButtonRelease() {
 
 void serviceButton() {
   const uint32_t now = millis();
-#ifdef FW_REFACE
-  const bool reading = refaceFwButtonLevel(); // a free cell of the keybed matrix, see ../FoxWizard_Reface/README.md
+#ifdef FW_NOFACE
+  const bool reading = nofaceFwButtonLevel(); // a free cell of the keybed matrix, see ../FoxWizard_Noface/README.md
 #else
   const bool reading = digitalRead(PIN_BUTTON);
 #endif
@@ -8394,8 +8394,8 @@ void setup() {
   }
   watchdog_hw->scratch[2] = 0;
   watchdog_hw->scratch[3] = 0;
-#ifdef FW_REFACE
-  refaceBegin(); // keybed, sound and the Bluetooth side. The keyboard has no lights and its button is in the keybed matrix
+#ifdef FW_NOFACE
+  nofaceBegin(); // keybed, sound and the Bluetooth side. The keyboard has no lights and its button is in the keybed matrix
 #else
   pinMode(PIN_LED_OUT, OUTPUT);
   pinMode(PIN_LED_USB, OUTPUT);
@@ -8474,10 +8474,10 @@ void loop() {
   serviceStuckNoteGuard();
   serviceBle();
   serviceButton();
-#ifdef FW_REFACE
-  refaceServiceHotkeys();
-  refaceLooperStatus(looperState(), looper.overdubbing(), looper.paused(), refaceLoopBars());
-  refaceMainStatus(globalSettings.bpm ? globalSettings.bpm : 120, globalSettings.buttonAction);
+#ifdef FW_NOFACE
+  nofaceServiceHotkeys();
+  nofaceLooperStatus(looperState(), looper.overdubbing(), looper.paused(), nofaceLoopBars());
+  nofaceMainStatus(globalSettings.bpm ? globalSettings.bpm : 120, globalSettings.buttonAction);
 #endif
   servicePresets(); // after every input of this pass, before anything that reads the routes
   servicePresetImage();

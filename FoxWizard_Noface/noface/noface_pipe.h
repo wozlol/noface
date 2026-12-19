@@ -1,7 +1,7 @@
 #pragma once
 
 // The serial links of the Hella, in memory. Each link is two one-way rings, one task writes and one task reads each ring, so the
-// head and tail indexes are all the locking there is. RefacePipe has the parts of the serial port API the link code uses.
+// head and tail indexes are all the locking there is. NofacePipe has the parts of the serial port API the link code uses.
 
 #include <stddef.h>
 #include <stdint.h>
@@ -11,15 +11,15 @@
 #include "esp_heap_caps.h"
 
 // A big table in PSRAM instead of internal RAM, made when the globals are, before setup(). The core has PSRAM ready by then.
-template <typename T> struct RefaceBox { T v; };
-template <typename T> T &refacePsram() {
-  void *p = heap_caps_calloc(1, sizeof(RefaceBox<T>), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-  if (!p) p = calloc(1, sizeof(RefaceBox<T>));
-  return (new (p) RefaceBox<T>())->v;
+template <typename T> struct NofaceBox { T v; };
+template <typename T> T &nofacePsram() {
+  void *p = heap_caps_calloc(1, sizeof(NofaceBox<T>), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  if (!p) p = calloc(1, sizeof(NofaceBox<T>));
+  return (new (p) NofaceBox<T>())->v;
 }
 
 template <size_t N>
-struct RefaceRing {
+struct NofaceRing {
   static_assert((N & (N - 1)) == 0, "a power of two");
   std::atomic<uint32_t> head{0}; // written by the writer
   std::atomic<uint32_t> tail{0}; // written by the reader
@@ -43,12 +43,12 @@ struct RefaceRing {
   }
 };
 
-constexpr size_t REFACE_PIPE_BYTES = 8192;
-typedef RefaceRing<REFACE_PIPE_BYTES> RefacePipeRing;
+constexpr size_t NOFACE_PIPE_BYTES = 8192;
+typedef NofaceRing<NOFACE_PIPE_BYTES> NofacePipeRing;
 
-class RefacePipe {
+class NofacePipe {
  public:
-  RefacePipe(RefacePipeRing &in, RefacePipeRing &out) : in_(in), out_(out) {}
+  NofacePipe(NofacePipeRing &in, NofacePipeRing &out) : in_(in), out_(out) {}
   template <typename... A> void begin(A...) {}
   void setRxBufferSize(size_t) {}
   void setTxBufferSize(size_t) {}
@@ -64,12 +64,12 @@ class RefacePipe {
   void flush() {}
 
  private:
-  RefacePipeRing &in_;
-  RefacePipeRing &out_;
+  NofacePipeRing &in_;
+  NofacePipeRing &out_;
 };
 
 // The two ends of each link. The main brain's ends stand where its PIO serial ports were.
-RefacePipe &reface_host_pipe_main(); // main brain to the USB Host side
-RefacePipe &reface_host_pipe_far();  // the USB Host side (the sound engine) to the main brain
-RefacePipe &reface_bt_pipe_main();   // main brain to the Bluetooth side
-RefacePipe &reface_bt_pipe();        // the Bluetooth side to the main brain
+NofacePipe &noface_host_pipe_main(); // main brain to the USB Host side
+NofacePipe &noface_host_pipe_far();  // the USB Host side (the sound engine) to the main brain
+NofacePipe &noface_bt_pipe_main();   // main brain to the Bluetooth side
+NofacePipe &noface_bt_pipe();        // the Bluetooth side to the main brain

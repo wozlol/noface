@@ -1,15 +1,15 @@
 # FoxWizard Keyboard Build
 
-The FoxWizard router, Bluetooth side and a 4 channel sound engine on one ESP32-S3 inside the Yamaha keyboard in `~/Projects/reface_jr`. Private branch `reface`, never pushed. Patchling sees a Hella.
+The FoxWizard router, Bluetooth side and a 4 channel sound engine on one ESP32-S3 inside the Noface keyboard. Patchling sees a Hella.
 
 ## How It Fits
 
 | Hella part | In the keyboard |
 |---|---|
-| Main brain (`FoxWizard_Main.ino`, RP2040) | the same sketch, built for ESP32-S3 with `FW_REFACE`, on core 1 |
+| Main brain (`FoxWizard_Main.ino`, RP2040) | the same sketch, built for ESP32-S3 with `FW_NOFACE`, on core 1 |
 | Bluetooth side (`FoxWizard_Bluetooth.ino`) | the same sketch in `namespace bt`, its own task on core 0 |
-| Link to the Bluetooth side | in-memory rings (`reface/reface_pipe.h`) |
-| USB Host side | `reface/sound.cpp`: reports Sound 1 to Sound 4 on USB Host 1-4 and plays them with AMY |
+| Link to the Bluetooth side | in-memory rings (`noface/noface_pipe.h`) |
+| USB Host side | `noface/sound.cpp`: reports Sound 1 to Sound 4 on USB Host 1-4 and plays them with AMY |
 | TRS/DIN In | the keybed, channel 1, notes C2 to C5 |
 | TRS/DIN Out | DIN MIDI OUT on RX (GPIO 44) |
 | USB Device | the USB port while USB Port is Device |
@@ -43,7 +43,7 @@ The FoxWizard router, Bluetooth side and a 4 channel sound engine on one ESP32-S
 
 | Item | Where |
 |---|---|
-| Looper, note stacks, stutter history, echo engine, pending table, Bluetooth peers, link rings | PSRAM (`REFACE_PSRAM`, `refacePsram`) |
+| Looper, note stacks, stutter history, echo engine, pending table, Bluetooth peers, link rings | PSRAM (`NOFACE_PSRAM`, `nofacePsram`) |
 | AMY events, oscillators, synth state, delay lines, samples, SysEx | PSRAM, AMYboard's caps |
 | AMY render blocks | internal |
 | Static internal RAM | 166,264 of 327,680 bytes |
@@ -70,7 +70,7 @@ Spec and SysEx: `SOUND_PROTOCOL.md`. Patchling shows the Sound row only for a un
 | Shift | 3 | held: Shift. Two taps: Shift locked until the next press |
 | Spare | 8 | Looper (one-button looper), Panic or Sustain (CC64 on channel 1). Shift + F2 steps through them, saved |
 
-Each button: one leg to board pin 38, the other to a 1N4148's black band, its plain end to the sense pin. OLED: SSD1306 128x32, SDA to TX (GPIO 43), SCL to 21 (GPIO 21), 3V3. DIN MIDI OUT is on RX (GPIO 44), quiet at power on. Battery: NiMH cells straight to 14 (GPIO 14), shown as a percent on the screen. DAC (`REFACE_DAC` 0 until fitted, pins untouched): BCK 45, LRCK 48, DIN 47.
+Each button: one leg to board pin 38, the other to a 1N4148's black band, its plain end to the sense pin. OLED: SSD1306 128x32, SDA to TX (GPIO 43), SCL to 21 (GPIO 21), 3V3. DIN MIDI OUT is on RX (GPIO 44), quiet at power on. Battery: NiMH cells straight to 14 (GPIO 14), shown as a percent on the screen. DAC (`NOFACE_DAC` 0 until fitted, pins untouched): BCK 45, LRCK 48, DIN 47.
 
 ## Shift + Key
 
@@ -92,32 +92,32 @@ Each button: one leg to board pin 38, the other to a 1N4148's black band, its pl
 | | | B4 | Note Delete, while held |
 | | | C5 | Guide: next page of the Shift screen |
 
-Live Ch and Arp act on every route whose input takes TRS/DIN In channel 1. The table is `reface/hotkeys.h`. The octave starts at 0 every power on.
+Live Ch and Arp act on every route whose input takes TRS/DIN In channel 1. The table is `noface/hotkeys.h`. The octave starts at 0 every power on.
 
-## Switches (`reface/reface_config.h`)
+## Switches (`noface/noface_config.h`)
 
 | Switch | Default | Effect |
 |---|---|---|
-| `REFACE_JOYSTICK` | 0 | 1 sends CC1, CC11 and Pitch Bend from the stick on GPIO12 and 13 |
-| `REFACE_VELOCITY_POT` | 0 | 1 lifts velocity toward 127 by the pot on GPIO10 |
-| `REFACE_CELL_*` | FW 0, Shift 2, Spare 3 | MK index of each BK0 button cell, -1 leaves it out |
+| `NOFACE_JOYSTICK` | 0 | 1 sends CC1, CC11 and Pitch Bend from the stick on GPIO12 and 13 |
+| `NOFACE_VELOCITY_POT` | 0 | 1 lifts velocity toward 127 by the pot on GPIO10 |
+| `NOFACE_CELL_*` | FW 0, Shift 2, Spare 3 | MK index of each BK0 button cell, -1 leaves it out |
 
 ## Build
 
 | Step | Command |
 |---|---|
-| Build | `FoxWizard_Reface/build_reface.sh` (sandbox off) |
-| Output | `~/Projects/reface_jr/build/out/FoxWizard_Reface.ino.merged.bin` |
-| Flash | `FoxWizard_Reface/flash_reface.sh`, no buttons: the keyboard restarts into USB download mode on SysEx 0x5B, then the bootloader, partitions and app are written. Settings, routes and samples stay. A first flash, or a keyboard that does not answer, needs BOOT held while tapping RST |
-| Readout | `~/Projects/reface_jr/build/reface_tool panel`: screen address, battery mV, pots and stick |
+| Build | `FoxWizard_Noface/build_noface.sh` (sandbox off) |
+| Output | `FoxWizard_Noface/build/out/FoxWizard_Noface.ino.merged.bin` |
+| Flash | `FoxWizard_Noface/flash_noface.sh`, no buttons: the keyboard restarts into USB download mode on SysEx 0x5B, then the bootloader, partitions and app are written. Settings, routes and samples stay. A first flash, or a keyboard that does not answer, needs BOOT held while tapping RST |
+| Readout | `FoxWizard_Noface/build/noface_tool panel`: screen address, battery mV, pots and stick |
 | Libraries | arduino-esp32 3.3.10, NimBLE-Arduino 2.3.7, AMY Synthesizer 1.2.171, U8g2 2.34.22 |
 | Board | ESP32S3 Dev Module, USB-OTG (TinyUSB), CDC On Boot Disabled, 16MB, OPI PSRAM, 16M Flash (3MB APP/9.9MB FATFS), Debug None |
 
-The script copies `FoxWizard_Main.ino` in as the sketch, runs Arduino's preprocess on `FoxWizard_Bluetooth.ino` for its prototypes and wraps it in `namespace bt` as `src/bt/bt_side.cpp`. Every change to the shared sketches is under `#ifdef FW_REFACE`. The RP2040 main build is byte for byte the same as before.
+The script copies `FoxWizard_Main.ino` in as the sketch, runs Arduino's preprocess on `FoxWizard_Bluetooth.ino` for its prototypes and wraps it in `namespace bt` as `src/bt/bt_side.cpp`. Every change to the shared sketches is under `#ifdef FW_NOFACE`. The RP2040 main build is byte for byte the same as before.
 
 ## Hooks In The Shared Sketches
 
 | Sketch | Hook |
 |---|---|
-| `FoxWizard_Main.ino` | includes, stack readout, hard fault handler, flash area mount, firmware update refused, Factory Reset, sound SysEx in `default:`, button read, pins at setup, `REFACE_PSRAM` tables |
+| `FoxWizard_Main.ino` | includes, stack readout, hard fault handler, flash area mount, firmware update refused, Factory Reset, sound SysEx in `default:`, button read, pins at setup, `NOFACE_PSRAM` tables |
 | `FoxWizard_Bluetooth.ino` | link in memory, button cell, no light, USB Port new is Device, no USB device of its own, update refused, no sleep, peers in PSRAM |

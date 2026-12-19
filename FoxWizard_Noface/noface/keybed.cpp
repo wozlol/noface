@@ -1,4 +1,4 @@
-// The keybed: the matrix scan and velocity of ~/Projects/reface_jr/arduino/reface_jr (confirmed on hardware), as a task. Its notes
+// The keybed: the matrix scan and velocity of the matrix bring-up sketch (confirmed on hardware), as a task. Its notes
 // are MIDI bytes on channel 1 that the main brain reads as its TRS/DIN input, so Patchling routes the keys as "TRS/DIN In".
 
 #include <Arduino.h>
@@ -8,18 +8,18 @@
 
 #include <Preferences.h>
 
-#include "reface.h"
-#include "reface_config.h"
-#include "reface_pipe.h"
+#include "noface.h"
+#include "noface_config.h"
+#include "noface_pipe.h"
 #include "hotkeys.h"
 
-RefacePanel refacePanel = {0, SPARE_LOOPER, SHIFT_OFF, 0xFF, 0, 0, false, STICK_CC11, 0, 0, 0, 0, -1, 0,
-                            0, 0, 0, 0, false, false, 0, 0, 120, 0, -2, false, REFACE_KEY_CHANNEL, 0, 0, 0, false, 0, 127, 0}; // in field order
+NofacePanel nofacePanel = {0, SPARE_LOOPER, SHIFT_OFF, 0xFF, 0, 0, false, STICK_CC11, 0, 0, 0, 0, -1, 0,
+                            0, 0, 0, 0, false, false, 0, 0, 120, 0, -2, false, NOFACE_KEY_CHANNEL, 0, 0, 0, false, 0, 127, 0}; // in field order
 
 namespace {
 
-RefaceRing<1024> keyBytes; // keybed task writes, the main loop reads
-RefaceRing<128> hotBytes;  // Shift + key actions, 3 bytes each: type, a, down
+NofaceRing<1024> keyBytes; // keybed task writes, the main loop reads
+NofaceRing<128> hotBytes;  // Shift + key actions, 3 bytes each: type, a, down
 
 enum KeyState : uint8_t { KEY_IDLE, KEY_ARMED, KEY_ON };
 KeyState keyState[7][6];
@@ -40,30 +40,30 @@ uint8_t spareDownJob = SPARE_LOOPER; // the Spare button's release goes with the
 
 bool shiftOn() { return shiftHeld || shiftLocked; }
 
-void panelChanged() { refacePanel.changes = refacePanel.changes + 1; }
+void panelChanged() { nofacePanel.changes = nofacePanel.changes + 1; }
 
 void showShift() {
-  refacePanel.shift = shiftLocked ? SHIFT_LOCKED : shiftHeld ? SHIFT_HELD : SHIFT_OFF;
-  if (refacePanel.shift == SHIFT_OFF) refacePanel.guidePage = 0; // the Guide starts at C2 next time
+  nofacePanel.shift = shiftLocked ? SHIFT_LOCKED : shiftHeld ? SHIFT_HELD : SHIFT_OFF;
+  if (nofacePanel.shift == SHIFT_OFF) nofacePanel.guidePage = 0; // the Guide starts at C2 next time
   panelChanged();
 }
 
 void strobeIdle() {
-  for (int bk = 0; bk < 7; bk++) digitalWrite(REFACE_BK_PINS[bk], HIGH);
+  for (int bk = 0; bk < 7; bk++) digitalWrite(NOFACE_BK_PINS[bk], HIGH);
 }
 
 void selectStrobe(int bk) {
   strobeIdle();
-  digitalWrite(REFACE_BK_PINS[bk], LOW);
-  delayMicroseconds(REFACE_STROBE_SETTLE_US);
+  digitalWrite(NOFACE_BK_PINS[bk], LOW);
+  delayMicroseconds(NOFACE_STROBE_SETTLE_US);
 }
 
-bool readContact(int mk) { return digitalRead(REFACE_MK_PINS[mk]) == LOW; }
+bool readContact(int mk) { return digitalRead(NOFACE_MK_PINS[mk]) == LOW; }
 
 int noteNumber(int bk, int position) {
   const int slot = bk * 6 + position;
-  if (slot < REFACE_KEY_SLOT_OFFSET) return -1;
-  return REFACE_LOWEST_NOTE + slot - REFACE_KEY_SLOT_OFFSET;
+  if (slot < NOFACE_KEY_SLOT_OFFSET) return -1;
+  return NOFACE_LOWEST_NOTE + slot - NOFACE_KEY_SLOT_OFFSET;
 }
 
 // A whole message goes in or none of it, so the main brain never reads half a note.
@@ -72,16 +72,16 @@ void sendBytes(const uint8_t *b, uint8_t n) {
   for (uint8_t i = 0; i < n; ++i) keyBytes.push(b[i]);
 }
 
-#if REFACE_VELOCITY_POT
+#if NOFACE_VELOCITY_POT
 uint16_t velPotRaw = 0;
 #endif
 
 int velocityFor(uint32_t dt) {
   if (dt < 1) dt = 1;
-  int v = (int)lroundf(REFACE_VEL_CALIBRATION - 100.0f * log10f((float)dt));
+  int v = (int)lroundf(NOFACE_VEL_CALIBRATION - 100.0f * log10f((float)dt));
   if (v > 127) v = 127;
   if (v < 1) v = 1;
-#if REFACE_VELOCITY_POT
+#if NOFACE_VELOCITY_POT
   v = v + (int)((127 - v) * (uint32_t)velPotRaw / 4095);
 #endif
   return v;
@@ -95,60 +95,60 @@ void mainAction(uint8_t type, uint8_t a, bool down) {
 }
 
 void sendSustain(bool down) {
-  const uint8_t m[3] = {(uint8_t)(0xB0 | (refacePanel.keyChannel & 0x0F)), 64, (uint8_t)(down ? 127 : 0)};
+  const uint8_t m[3] = {(uint8_t)(0xB0 | (nofacePanel.keyChannel & 0x0F)), 64, (uint8_t)(down ? 127 : 0)};
   sendBytes(m, 3);
 }
 
 void hotkey(int k, bool down) {
   if (k < 0 || k >= 37) return;
-  const RefaceHotkey &h = REFACE_HOTKEYS[k];
+  const NofaceHotkey &h = NOFACE_HOTKEYS[k];
   switch (h.kind) {
     case HK_MAIN: mainAction(h.type, h.a, down); break;
-    case HK_OCT_DOWN: if (down && refacePanel.octave > -2) refacePanel.octave = refacePanel.octave - 1; break;
-    case HK_OCT_UP: if (down && refacePanel.octave < 2) refacePanel.octave = refacePanel.octave + 1; break;
+    case HK_OCT_DOWN: if (down && nofacePanel.octave > -2) nofacePanel.octave = nofacePanel.octave - 1; break;
+    case HK_OCT_UP: if (down && nofacePanel.octave < 2) nofacePanel.octave = nofacePanel.octave + 1; break;
     case HK_SPARE_NEXT:
       if (down) {
-        if (refacePanel.sustainOn) { refacePanel.sustainOn = false; sendSustain(false); } // the pedal never stays down
-        refacePanel.spare = (refacePanel.spare + 1) % SPARE_COUNT;
-        refacePanel.spareDirty = true;
+        if (nofacePanel.sustainOn) { nofacePanel.sustainOn = false; sendSustain(false); } // the pedal never stays down
+        nofacePanel.spare = (nofacePanel.spare + 1) % SPARE_COUNT;
+        nofacePanel.spareDirty = true;
       }
       break;
     case HK_BLUETOOTH: btHeld = down; break;
     case HK_KNOB_MODE:
       if (down) {
-        refacePanel.knobMode = refacePanel.knobMode == KNOB_CC ? KNOB_VELOCITY : KNOB_CC;
-        refacePanel.spareDirty = true; // saved with the Spare job
+        nofacePanel.knobMode = nofacePanel.knobMode == KNOB_CC ? KNOB_VELOCITY : KNOB_CC;
+        nofacePanel.spareDirty = true; // saved with the Spare job
       }
       break;
     case HK_KEY_CH_DOWN:
     case HK_KEY_CH_UP:
       if (down) {
-        refacePanel.keyChannel = (uint8_t)((refacePanel.keyChannel + (h.kind == HK_KEY_CH_UP ? 1 : 15)) & 0x0F);
-        refacePanel.spareDirty = true; // saved with the Spare job
+        nofacePanel.keyChannel = (uint8_t)((nofacePanel.keyChannel + (h.kind == HK_KEY_CH_UP ? 1 : 15)) & 0x0F);
+        nofacePanel.spareDirty = true; // saved with the Spare job
       }
       break;
     case HK_USB_ROLE: // a quick press: the next Guide page. Held 2 s: the USB port, see serviceUsbHold
       if (down) {
         usbHoldAt = millis() | 1;
-        refacePanel.usbHolding = true;
+        nofacePanel.usbHolding = true;
       } else {
-        if (usbHoldAt) refacePanel.guidePage = (refacePanel.guidePage + 1) % 3; // let go before the switch
+        if (usbHoldAt) nofacePanel.guidePage = (nofacePanel.guidePage + 1) % 3; // let go before the switch
         usbHoldAt = 0;
-        refacePanel.usbHolding = false;
+        nofacePanel.usbHolding = false;
       }
       panelChanged();
       break;
     case HK_STICK_LEFT:
       if (down) {
-        refacePanel.stickLeft = (refacePanel.stickLeft + 1) % STICK_COUNT;
-        refacePanel.spareDirty = true;
+        nofacePanel.stickLeft = (nofacePanel.stickLeft + 1) % STICK_COUNT;
+        nofacePanel.spareDirty = true;
       }
       break;
     default: break;
   }
   if (down && h.kind != HK_NONE) {
-    refacePanel.lastKey = (uint8_t)k;
-    refacePanel.lastAtMs = millis();
+    nofacePanel.lastKey = (uint8_t)k;
+    nofacePanel.lastAtMs = millis();
   }
   panelChanged();
 }
@@ -159,13 +159,13 @@ void noteOn(int bk, int position, int velocity) {
   if (shiftOn()) {
     keyHot[bk][position] = true;
     shiftUsed = true;
-    hotkey(key - REFACE_LOWEST_NOTE, true);
+    hotkey(key - NOFACE_LOWEST_NOTE, true);
     return;
   }
   keyHot[bk][position] = false;
-  const int note = constrain(key + 12 * refacePanel.octave, 0, 127);
+  const int note = constrain(key + 12 * nofacePanel.octave, 0, 127);
   sentNote[bk][position] = (uint8_t)note;
-  const uint8_t ch = refacePanel.keyChannel & 0x0F;
+  const uint8_t ch = nofacePanel.keyChannel & 0x0F;
   sentChannel[bk][position] = ch;
   const uint8_t m[3] = {(uint8_t)(0x90 | ch), (uint8_t)note, (uint8_t)velocity};
   sendBytes(m, 3);
@@ -176,7 +176,7 @@ void noteOff(int bk, int position) {
   if (key < 0) return;
   if (keyHot[bk][position]) {
     keyHot[bk][position] = false;
-    hotkey(key - REFACE_LOWEST_NOTE, false);
+    hotkey(key - NOFACE_LOWEST_NOTE, false);
     return;
   }
   const uint8_t m[3] = {(uint8_t)(0x80 | sentChannel[bk][position]), sentNote[bk][position], 0};
@@ -192,51 +192,51 @@ void onShift(bool down) {
     if (shiftLocked) {
       shiftLocked = false; // this press ends the lock, and works as a held Shift until released
       shiftSwallow = true;
-    } else if (shiftTapAt && now - shiftTapAt < REFACE_SHIFT_DOUBLE_MS) {
+    } else if (shiftTapAt && now - shiftTapAt < NOFACE_SHIFT_DOUBLE_MS) {
       shiftLocked = true;
       shiftSwallow = true;
     }
     shiftTapAt = 0;
   } else {
     shiftHeld = false;
-    if (!shiftSwallow && !shiftUsed && now - shiftPressAt < REFACE_SHIFT_TAP_MS) shiftTapAt = now | 1;
+    if (!shiftSwallow && !shiftUsed && now - shiftPressAt < NOFACE_SHIFT_TAP_MS) shiftTapAt = now | 1;
     shiftSwallow = false;
   }
   showShift();
 }
 
 void onSpare(bool down) {
-  if (down) spareDownJob = refacePanel.spare;
+  if (down) spareDownJob = nofacePanel.spare;
   switch (spareDownJob) {
-    case SPARE_LOOPER: mainAction(REFACE_ACT_LOOPER, REFACE_LOOP_BUTTON, down); break;
+    case SPARE_LOOPER: mainAction(NOFACE_ACT_LOOPER, NOFACE_LOOP_BUTTON, down); break;
     case SPARE_SUSTAIN: sendSustain(down); break;
     case SPARE_SUSTAIN_TOGGLE:
       if (down) {
-        refacePanel.sustainOn = !refacePanel.sustainOn;
-        sendSustain(refacePanel.sustainOn);
+        nofacePanel.sustainOn = !nofacePanel.sustainOn;
+        sendSustain(nofacePanel.sustainOn);
       }
       break;
   }
 }
 
 void showButton(uint8_t which) {
-  refacePanel.lastKey = which;
-  refacePanel.lastAtMs = millis();
+  nofacePanel.lastKey = which;
+  nofacePanel.lastAtMs = millis();
   panelChanged();
 }
 
 void onCellEdge(int mk, bool down) {
-  if (mk == REFACE_CELL_SHIFT) onShift(down);
-  if (mk == REFACE_CELL_SPARE) onSpare(down);
-  if (down && mk == REFACE_CELL_SPARE) showButton(REFACE_SHOW_SPARE);
-  if (down && mk == REFACE_CELL_FW) showButton(REFACE_SHOW_FW);
+  if (mk == NOFACE_CELL_SHIFT) onShift(down);
+  if (mk == NOFACE_CELL_SPARE) onSpare(down);
+  if (down && mk == NOFACE_CELL_SPARE) showButton(NOFACE_SHOW_SPARE);
+  if (down && mk == NOFACE_CELL_FW) showButton(NOFACE_SHOW_FW);
 }
 
 bool isCell(int mk) {
-  return mk >= 0 && (mk == REFACE_CELL_FW || mk == REFACE_CELL_SHIFT || mk == REFACE_CELL_SPARE);
+  return mk >= 0 && (mk == NOFACE_CELL_FW || mk == NOFACE_CELL_SHIFT || mk == NOFACE_CELL_SPARE);
 }
 
-#if REFACE_JOYSTICK
+#if NOFACE_JOYSTICK
 // Center is read at start. A change is sent only when it moves past a small step, so a resting stick sends nothing.
 int joyCenterX = 2048, joyCenterY = 2048;
 int lastModCc = -1, lastExprCc = -1, lastVolCc = -1, lastBend = -1;
@@ -245,11 +245,11 @@ bool stickResend = false; // the stick's values go out again on a new key channe
 // Shift + B3 held 2 s: the USB port switches between Device (a computer, flashing) and Host (a USB keyboard or synth plugged in),
 // saved where Patchling's USB Port setting keeps it, and the keyboard restarts as the other kind. Factory Reset makes it Device.
 void serviceUsbHold() {
-  if (!usbHoldAt || millis() - usbHoldAt < REFACE_USB_HOLD_MS) return;
+  if (!usbHoldAt || millis() - usbHoldAt < NOFACE_USB_HOLD_MS) return;
   usbHoldAt = 0;
-  refacePanel.usbHolding = false;
-  const bool toHost = refaceUsbIsDevice();
-  refacePanel.usbSwitching = toHost ? 2 : 1;
+  nofacePanel.usbHolding = false;
+  const bool toHost = nofaceUsbIsDevice();
+  nofacePanel.usbSwitching = toHost ? 2 : 1;
   panelChanged();
   Preferences p;
   p.begin("fwbt", false);
@@ -263,7 +263,7 @@ void serviceUsbHold() {
 // carry over to the new one. Held keys still end on the channel they started on.
 uint8_t servedChannel = 0xFF; // set from the saved channel on the first pass
 void serviceKeyChannel() {
-  const uint8_t ch = refacePanel.keyChannel & 0x0F;
+  const uint8_t ch = nofacePanel.keyChannel & 0x0F;
   if (ch == servedChannel) return;
   if (servedChannel == 0xFF) { servedChannel = ch; return; } // power on: nothing was sent yet
   const uint8_t pedalUp[3] = {(uint8_t)(0xB0 | servedChannel), 64, 0};
@@ -273,7 +273,7 @@ void serviceKeyChannel() {
   servedChannel = ch;
   lastModCc = lastExprCc = lastVolCc = lastBend = -1;
   stickResend = true;
-  if (refacePanel.sustainOn) sendSustain(true);
+  if (nofacePanel.sustainOn) sendSustain(true);
 }
 
 // What a stick or knob sends, on the screen while it moves and 2 s after, with a bar along the bottom row for how far across it
@@ -281,17 +281,17 @@ void serviceKeyChannel() {
 bool stickPrimed = false;
 void showAnalog(uint8_t what, int value, uint16_t permille) {
   if (!stickPrimed || stickResend) return;
-  refacePanel.stickWhat = what;
-  refacePanel.stickValue = (int16_t)value;
-  refacePanel.analogBar = permille > 1000 ? 1000 : permille;
-  refacePanel.lastKey = REFACE_SHOW_STICK;
-  refacePanel.lastAtMs = millis();
+  nofacePanel.stickWhat = what;
+  nofacePanel.stickValue = (int16_t)value;
+  nofacePanel.analogBar = permille > 1000 ? 1000 : permille;
+  nofacePanel.lastKey = NOFACE_SHOW_STICK;
+  nofacePanel.lastAtMs = millis();
   panelChanged();
 }
 void showRest(uint8_t what) {
   if (!stickPrimed || stickResend) return;
-  if (refacePanel.lastKey != REFACE_SHOW_STICK || refacePanel.stickWhat != what) return;
-  refacePanel.lastKey = 0xFF;
+  if (nofacePanel.lastKey != NOFACE_SHOW_STICK || nofacePanel.stickWhat != what) return;
+  nofacePanel.lastKey = 0xFF;
   panelChanged();
 }
 
@@ -324,16 +324,16 @@ int hold127(int raw4095, int last) {
 }
 
 void serviceJoystick() {
-  const int rawX = smoothX.step(readAvg(REFACE_JOY_X_PIN));
-  const int y = smoothY.step(readAvg(REFACE_JOY_Y_PIN));
-  refacePanel.joyX = (uint16_t)rawX;
-  refacePanel.joyY = (uint16_t)y;
-  const int dead = REFACE_JOY_DEAD;
+  const int rawX = smoothX.step(readAvg(NOFACE_JOY_X_PIN));
+  const int y = smoothY.step(readAvg(NOFACE_JOY_Y_PIN));
+  nofacePanel.joyX = (uint16_t)rawX;
+  nofacePanel.joyY = (uint16_t)y;
+  const int dead = NOFACE_JOY_DEAD;
   // How far past the dead zone each way, 0-4095, from the raw ends. Mirroring swaps the two sides, so both still reach full.
   const int high = rawX > joyCenterX + dead ? (rawX - joyCenterX - dead) * 4095 / max(1, 4095 - joyCenterX - dead) : 0;
   const int low = rawX < joyCenterX - dead ? (joyCenterX - dead - rawX) * 4095 / max(1, joyCenterX - dead) : 0;
-  const int modRaw = constrain(REFACE_JOY_X_INVERT ? low : high, 0, 4095);
-  const int otherRaw = constrain(REFACE_JOY_X_INVERT ? high : low, 0, 4095);
+  const int modRaw = constrain(NOFACE_JOY_X_INVERT ? low : high, 0, 4095);
+  const int otherRaw = constrain(NOFACE_JOY_X_INVERT ? high : low, 0, 4095);
   const int mod = hold127(modRaw, lastModCc);
   static int lastOther = -1;
   lastOther = hold127(otherRaw, lastOther);
@@ -341,7 +341,7 @@ void serviceJoystick() {
   int dy = y - joyCenterY;
   if (abs(dy) < dead) dy = 0;
   else dy += dy > 0 ? -dead : dead;
-  if (!REFACE_JOY_Y_INVERT) dy = -dy; // down raises the pitch
+  if (!NOFACE_JOY_Y_INVERT) dy = -dy; // down raises the pitch
   const int span = max(1, (dy > 0 ? 4095 - joyCenterY : joyCenterY) - dead);
   int bend = 8192 + dy * 8191 / span;
   bend = constrain(bend, 0, 16383);
@@ -349,18 +349,18 @@ void serviceJoystick() {
     lastModCc = mod;
     if (mod == 0) showRest(STICK_SHOW_MOD);
     else showAnalog(STICK_SHOW_MOD, mod, mod * 1000 / 127);
-    const uint8_t m[3] = {(uint8_t)(0xB0 | (refacePanel.keyChannel & 0x0F)), 1, (uint8_t)mod};
+    const uint8_t m[3] = {(uint8_t)(0xB0 | (nofacePanel.keyChannel & 0x0F)), 1, (uint8_t)mod};
     sendBytes(m, 3);
   }
-  if (refacePanel.stickLeft == STICK_CC7) {
+  if (nofacePanel.stickLeft == STICK_CC7) {
     // CC7: the ceiling pot sets the value at center, full over is 0.
-    const int ceiling = refacePanel.ceiling127;
+    const int ceiling = nofacePanel.ceiling127;
     const int vol = expr * ceiling / 127;
     if (vol != lastVolCc) {
       lastVolCc = vol;
       if (expr == 127) showRest(STICK_SHOW_VOL);
       else showAnalog(STICK_SHOW_VOL, vol, vol * 1000 / 127);
-      const uint8_t m[3] = {(uint8_t)(0xB0 | (refacePanel.keyChannel & 0x0F)), 7, (uint8_t)vol};
+      const uint8_t m[3] = {(uint8_t)(0xB0 | (nofacePanel.keyChannel & 0x0F)), 7, (uint8_t)vol};
       sendBytes(m, 3);
     }
     lastExprCc = -1;
@@ -369,7 +369,7 @@ void serviceJoystick() {
       lastExprCc = expr;
       if (expr == 127) showRest(STICK_SHOW_EXP);
       else showAnalog(STICK_SHOW_EXP, expr, expr * 1000 / 127);
-      const uint8_t m[3] = {(uint8_t)(0xB0 | (refacePanel.keyChannel & 0x0F)), 11, (uint8_t)expr};
+      const uint8_t m[3] = {(uint8_t)(0xB0 | (nofacePanel.keyChannel & 0x0F)), 11, (uint8_t)expr};
       sendBytes(m, 3);
     }
     lastVolCc = -1;
@@ -378,7 +378,7 @@ void serviceJoystick() {
     lastBend = bend;
     if (bend == 8192) showRest(STICK_SHOW_BEND);
     else showAnalog(STICK_SHOW_BEND, bend - 8192, (uint16_t)(bend * 1000L / 16383));
-    const uint8_t m[3] = {(uint8_t)(0xE0 | (refacePanel.keyChannel & 0x0F)), (uint8_t)(bend & 0x7F), (uint8_t)(bend >> 7)};
+    const uint8_t m[3] = {(uint8_t)(0xE0 | (nofacePanel.keyChannel & 0x0F)), (uint8_t)(bend & 0x7F), (uint8_t)(bend >> 7)};
     sendBytes(m, 3);
   }
   stickResend = false;
@@ -389,16 +389,16 @@ void serviceJoystick() {
 // Ceiling knob: CC7 at the stick's center when the stick's other side is CC7. Both show on the screen when turned.
 int lastVelShown = -1, lastKnobCc = -1, lastCeilingShown = -1;
 void servicePots() {
-#if REFACE_VELOCITY_POT
-  const int vel = smoothVel.step(readAvg(REFACE_VEL_POT_PIN));
-  refacePanel.velPot = (uint16_t)vel;
-  if (refacePanel.knobMode == KNOB_CC) {
+#if NOFACE_VELOCITY_POT
+  const int vel = smoothVel.step(readAvg(NOFACE_VEL_POT_PIN));
+  nofacePanel.velPot = (uint16_t)vel;
+  if (nofacePanel.knobMode == KNOB_CC) {
     velPotRaw = 0; // velocity as played
     const int cc = hold127(vel, lastKnobCc);
     if (cc != lastKnobCc) {
       lastKnobCc = cc;
       showAnalog(STICK_SHOW_KNOB_CC, cc, cc * 1000 / 127);
-      const uint8_t m[3] = {(uint8_t)(0xB0 | (refacePanel.keyChannel & 0x0F)), REFACE_KNOB_CC, (uint8_t)cc};
+      const uint8_t m[3] = {(uint8_t)(0xB0 | (nofacePanel.keyChannel & 0x0F)), NOFACE_KNOB_CC, (uint8_t)cc};
       sendBytes(m, 3);
     }
     lastVelShown = -1;
@@ -412,13 +412,13 @@ void servicePots() {
     lastKnobCc = -1;
   }
 #endif
-#if REFACE_CEILING_POT
-  const int ceilingRaw = smoothCeiling.step(readAvg(REFACE_CEILING_POT_PIN));
-  refacePanel.ceilingPot = (uint16_t)ceilingRaw;
+#if NOFACE_CEILING_POT
+  const int ceilingRaw = smoothCeiling.step(readAvg(NOFACE_CEILING_POT_PIN));
+  nofacePanel.ceilingPot = (uint16_t)ceilingRaw;
   const int ceiling = hold127(ceilingRaw, lastCeilingShown);
   if (ceiling != lastCeilingShown) {
     lastCeilingShown = ceiling;
-    refacePanel.ceiling127 = (uint8_t)ceiling;
+    nofacePanel.ceiling127 = (uint8_t)ceiling;
     showAnalog(STICK_SHOW_CEILING, ceiling, ceiling * 1000 / 127);
   }
 #endif
@@ -440,7 +440,7 @@ void scanOnce() {
     }
     const uint32_t now = micros();
     for (int position = 0; position < 6; position++) {
-      if (bk * 6 + position < REFACE_KEY_SLOT_OFFSET) continue;
+      if (bk * 6 + position < NOFACE_KEY_SLOT_OFFSET) continue;
       const int mkA = position * 2, mkB = position * 2 + 1;
       const bool activeA = readContact(mkA) != restingMap[bk][mkA];
       const bool activeB = readContact(mkB) != restingMap[bk][mkB];
@@ -461,8 +461,8 @@ void scanOnce() {
             keyState[bk][position] = KEY_ON;
           } else if (activeCount == 0) {
             keyState[bk][position] = KEY_IDLE;
-          } else if (now - armedAt[bk][position] > REFACE_VEL_SLOWEST_US) {
-            noteOn(bk, position, velocityFor(REFACE_VEL_SLOWEST_US));
+          } else if (now - armedAt[bk][position] > NOFACE_VEL_SLOWEST_US) {
+            noteOn(bk, position, velocityFor(NOFACE_VEL_SLOWEST_US));
             keyState[bk][position] = KEY_ON;
           }
           break;
@@ -482,7 +482,7 @@ void scanOnce() {
 void keybedTask(void *) {
   uint8_t slow = 0;
   uint16_t batteryTicks = 0;
-  refaceBatterySample();
+  nofaceBatterySample();
   for (;;) {
     scanOnce();
     if (++slow >= 8) { // about every 12 ms
@@ -490,12 +490,12 @@ void keybedTask(void *) {
       servicePots();
       serviceKeyChannel();
       serviceUsbHold();
-#if REFACE_JOYSTICK
+#if NOFACE_JOYSTICK
       serviceJoystick();
 #endif
       if (++batteryTicks >= 800) { // about every 10 s
         batteryTicks = 0;
-        refaceBatterySample();
+        nofaceBatterySample();
       }
     }
     vTaskDelay(1);
@@ -504,20 +504,20 @@ void keybedTask(void *) {
 
 }  // namespace
 
-void refaceKeybedStart() {
+void nofaceKeybedStart() {
   {
     Preferences p;
     p.begin("rfkey", true);
     const uint8_t spare = p.getUChar("spare", SPARE_LOOPER);
-    refacePanel.spare = spare < SPARE_COUNT ? spare : SPARE_LOOPER;
+    nofacePanel.spare = spare < SPARE_COUNT ? spare : SPARE_LOOPER;
     const uint8_t stick = p.getUChar("stick", STICK_CC11);
-    refacePanel.stickLeft = stick < STICK_COUNT ? stick : STICK_CC11;
-    refacePanel.keyChannel = p.getUChar("keych", REFACE_KEY_CHANNEL) & 0x0F;
-    refacePanel.knobMode = p.getUChar("knob", KNOB_VELOCITY) == KNOB_CC ? KNOB_CC : KNOB_VELOCITY;
+    nofacePanel.stickLeft = stick < STICK_COUNT ? stick : STICK_CC11;
+    nofacePanel.keyChannel = p.getUChar("keych", NOFACE_KEY_CHANNEL) & 0x0F;
+    nofacePanel.knobMode = p.getUChar("knob", KNOB_VELOCITY) == KNOB_CC ? KNOB_CC : KNOB_VELOCITY;
     p.end();
   }
-  for (int bk = 0; bk < 7; bk++) pinMode(REFACE_BK_PINS[bk], OUTPUT);
-  for (int mk = 0; mk < 12; mk++) pinMode(REFACE_MK_PINS[mk], INPUT_PULLUP);
+  for (int bk = 0; bk < 7; bk++) pinMode(NOFACE_BK_PINS[bk], OUTPUT);
+  for (int mk = 0; mk < 12; mk++) pinMode(NOFACE_MK_PINS[mk], INPUT_PULLUP);
   strobeIdle();
   delay(5);
   // The untouched matrix. Everything after is a change away from this, so a break contact reads the same as a make contact.
@@ -528,11 +528,11 @@ void refaceKeybedStart() {
   strobeIdle();
   // A panel button rests open, whatever it was doing at power on, so one held while starting never reads backwards.
   for (int mk = 0; mk < 12; mk++) cellResting[mk] = false;
-#if REFACE_JOYSTICK
+#if NOFACE_JOYSTICK
   analogReadResolution(12);
   { // the stick's rest, averaged at power on
     int sx = 0, sy = 0;
-    for (int i = 0; i < 16; i++) { sx += analogRead(REFACE_JOY_X_PIN); sy += analogRead(REFACE_JOY_Y_PIN); }
+    for (int i = 0; i < 16; i++) { sx += analogRead(NOFACE_JOY_X_PIN); sy += analogRead(NOFACE_JOY_Y_PIN); }
     joyCenterX = sx / 16;
     joyCenterY = sy / 16;
   }
@@ -540,13 +540,13 @@ void refaceKeybedStart() {
   xTaskCreatePinnedToCore(keybedTask, "keybed", 4096, nullptr, 2, nullptr, 1);
 }
 
-int refaceKeybedAvailable() { return (int)keyBytes.count(); }
-int refaceKeybedRead() { return keyBytes.pop(); }
-bool refaceKeybedCell(int mk) { return mk >= 0 && mk < 12 && cellDown[mk]; }
-bool refaceFwButtonLevel() { return refaceKeybedCell(REFACE_CELL_FW) ? LOW : HIGH; }
-bool reface_bt_button_low() { return btHeld; } // Shift + B2
+int nofaceKeybedAvailable() { return (int)keyBytes.count(); }
+int nofaceKeybedRead() { return keyBytes.pop(); }
+bool nofaceKeybedCell(int mk) { return mk >= 0 && mk < 12 && cellDown[mk]; }
+bool nofaceFwButtonLevel() { return nofaceKeybedCell(NOFACE_CELL_FW) ? LOW : HIGH; }
+bool noface_bt_button_low() { return btHeld; } // Shift + B2
 
-bool refaceHotkeyPop(uint8_t &type, uint8_t &a, bool &down) {
+bool nofaceHotkeyPop(uint8_t &type, uint8_t &a, bool &down) {
   if (hotBytes.count() < 3) return false;
   type = (uint8_t)hotBytes.pop();
   a = (uint8_t)hotBytes.pop();
@@ -554,39 +554,39 @@ bool refaceHotkeyPop(uint8_t &type, uint8_t &a, bool &down) {
   return true;
 }
 
-void refaceKeybedFactoryReset() {
+void nofaceKeybedFactoryReset() {
   Preferences p;
   p.begin("rfkey", false);
   p.clear();
   p.end();
-  refacePanel.spare = SPARE_LOOPER;
-  refacePanel.stickLeft = STICK_CC11;
-  refacePanel.keyChannel = REFACE_KEY_CHANNEL;
-  refacePanel.knobMode = KNOB_VELOCITY;
-  refacePanel.spareDirty = false;
+  nofacePanel.spare = SPARE_LOOPER;
+  nofacePanel.stickLeft = STICK_CC11;
+  nofacePanel.keyChannel = NOFACE_KEY_CHANNEL;
+  nofacePanel.knobMode = KNOB_VELOCITY;
+  nofacePanel.spareDirty = false;
   panelChanged();
 }
 
 // The lights are 2 (OUT), 3 (USB) and 4 (IN) on the main board. Kept, not shown: the screen shows the looper itself.
-void refaceLedWrite(uint8_t pin, uint8_t level) {
-  if (pin == 2) refacePanel.ledOut = level;
-  else if (pin == 3) refacePanel.ledUsb = level;
-  else if (pin == 4) refacePanel.ledIn = level;
+void nofaceLedWrite(uint8_t pin, uint8_t level) {
+  if (pin == 2) nofacePanel.ledOut = level;
+  else if (pin == 3) nofacePanel.ledUsb = level;
+  else if (pin == 4) nofacePanel.ledIn = level;
 }
 
-void refaceLooperStatus(uint8_t state, bool overdub, bool paused, uint8_t bars) {
-  if (state == refacePanel.loopState && overdub == refacePanel.loopOverdub && paused == refacePanel.loopPaused &&
-      bars == refacePanel.loopBars) return;
-  refacePanel.loopState = state;
-  refacePanel.loopOverdub = overdub;
-  refacePanel.loopPaused = paused;
-  refacePanel.loopBars = bars;
+void nofaceLooperStatus(uint8_t state, bool overdub, bool paused, uint8_t bars) {
+  if (state == nofacePanel.loopState && overdub == nofacePanel.loopOverdub && paused == nofacePanel.loopPaused &&
+      bars == nofacePanel.loopBars) return;
+  nofacePanel.loopState = state;
+  nofacePanel.loopOverdub = overdub;
+  nofacePanel.loopPaused = paused;
+  nofacePanel.loopBars = bars;
   panelChanged();
 }
 
-void refaceMainStatus(uint16_t bpm, uint8_t buttonAction) {
-  if (bpm == refacePanel.bpm && buttonAction == refacePanel.fwAction) return;
-  refacePanel.bpm = bpm;
-  refacePanel.fwAction = buttonAction;
+void nofaceMainStatus(uint16_t bpm, uint8_t buttonAction) {
+  if (bpm == nofacePanel.bpm && buttonAction == nofacePanel.fwAction) return;
+  nofacePanel.bpm = bpm;
+  nofacePanel.fwAction = buttonAction;
   panelChanged();
 }

@@ -3,17 +3,17 @@
 # writes the firmware, restarts it. Settings, routes and samples stay: only the bootloader, partition table and app are written.
 # A keyboard that is already in download mode (BOOT held at reset) is flashed as it is.
 set -e
-B="${REFACE_BUILD_DIR:-$HOME/Projects/reface_jr/build}"
+B="${NOFACE_BUILD_DIR:-$(cd "$(dirname "$0")" && pwd)/build}" # git ignores it
 OUT="$B/out"
 CORE=$(ls -d ~/Library/Arduino15/packages/esp32/hardware/esp32/*/ | tail -1)
 ESPTOOL=$(ls -d ~/Library/Arduino15/packages/esp32/tools/esptool_py/*/ | tail -1)esptool
-TOOL="$B/reface_tool"
+TOOL="$B/noface_tool"
 step() { echo "==> $1"; }
 
-[ -f "$OUT/FoxWizard_Reface.ino.bin" ] || { echo "No build in $OUT, run build_reface.sh first"; exit 1; }
-if [ ! -x "$TOOL" ] || [ "$(dirname "$0")/reface_tool.swift" -nt "$TOOL" ]; then
+[ -f "$OUT/FoxWizard_Noface.ino.bin" ] || { echo "No build in $OUT, run build_noface.sh first"; exit 1; }
+if [ ! -x "$TOOL" ] || [ "$(dirname "$0")/noface_tool.swift" -nt "$TOOL" ]; then
   step "Building the USB MIDI helper (one time, about 20 s)"
-  swiftc -O "$(dirname "$0")/reface_tool.swift" -o "$TOOL"
+  swiftc -O "$(dirname "$0")/noface_tool.swift" -o "$TOOL"
 fi
 
 # The keyboard is the only Espressif USB device (vendor 0x303A, 12346) and the only FoxWizard plugged in. A FoxWizard unit shares
@@ -40,10 +40,10 @@ fi
 
 step "Flashing on $P (about 30 s)"
 "$ESPTOOL" --chip esp32s3 --port "$P" --baud 921600 --before no_reset --after watchdog_reset write_flash \
-  0x0 "$OUT/FoxWizard_Reface.ino.bootloader.bin" \
-  0x8000 "$OUT/FoxWizard_Reface.ino.partitions.bin" \
+  0x0 "$OUT/FoxWizard_Noface.ino.bootloader.bin" \
+  0x8000 "$OUT/FoxWizard_Noface.ino.partitions.bin" \
   0xe000 "$CORE/tools/partitions/boot_app0.bin" \
-  0x10000 "$OUT/FoxWizard_Reface.ino.bin" 2>&1 | grep -E "Wrote|Hash|rror|ailed" || true
+  0x10000 "$OUT/FoxWizard_Noface.ino.bin" 2>&1 | grep -E "Wrote|Hash|rror|ailed" || true
 
 step "Waiting for the keyboard to start"
 for i in $(seq 1 15); do

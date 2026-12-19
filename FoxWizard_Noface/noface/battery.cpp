@@ -3,8 +3,8 @@
 
 #include <Arduino.h>
 
-#include "reface.h"
-#include "reface_config.h"
+#include "noface.h"
+#include "noface_config.h"
 
 namespace {
 
@@ -21,16 +21,16 @@ int percentFromCellMv(int v) {
 
 }  // namespace
 
-void refaceBatterySample() {
+void nofaceBatterySample() {
   uint32_t sum = 0;
-  for (int i = 0; i < 16; i++) sum += analogReadMilliVolts(REFACE_BAT_PIN);
-  refacePanel.batteryMv = (int16_t)(sum / 16);
+  for (int i = 0; i < 16; i++) sum += analogReadMilliVolts(NOFACE_BAT_PIN);
+  nofacePanel.batteryMv = (int16_t)(sum / 16);
 }
 
-bool refaceBattery(int &mv, int &percent) {
-  const int v = refacePanel.batteryMv;
-  if (v < REFACE_BAT_NONE_MV) return false;
+bool nofaceBattery(int &mv, int &percent) {
+  const int v = nofacePanel.batteryMv;
+  if (v < NOFACE_BAT_NONE_MV) return false;
   mv = v;
-  percent = percentFromCellMv(v / REFACE_BAT_CELLS);
+  percent = percentFromCellMv(v / NOFACE_BAT_CELLS);
   return true;
 }

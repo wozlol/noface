@@ -1,4 +1,4 @@
-// Sound row (keyboard build only, see FoxWizard_Reface/SOUND_PROTOCOL.md). The row shows only after the unit answers
+// Sound row (keyboard build only, see FoxWizard_Noface/SOUND_PROTOCOL.md). The row shows only after the unit answers
 // SOUND_GET with SOUND_DATA. Other units ignore SOUND_GET, so for them and with no unit the row stays hidden.
 import { SOUND_PATCHES } from './soundPatches.js';
 

@@ -1,4 +1,4 @@
-// Talks to the keyboard over USB MIDI. reface_tool download: restart it into USB download mode. reface_tool panel: its readings.
+// Talks to the keyboard over USB MIDI. noface_tool download: restart it into USB download mode. noface_tool panel: its readings.
 import CoreMIDI
 import Foundation
 
@@ -10,7 +10,7 @@ func name(_ e: MIDIEndpointRef) -> String {
 
 let match = "FoxWizard"
 var client = MIDIClientRef(), inPort = MIDIPortRef(), outPort = MIDIPortRef()
-MIDIClientCreate("reface_tool" as CFString, nil, nil, &client)
+MIDIClientCreate("noface_tool" as CFString, nil, nil, &client)
 var reply: [UInt8] = []
 MIDIInputPortCreateWithBlock(client, "in" as CFString, &inPort) { list, _ in
   var p = list.pointee.packet
@@ -55,5 +55,5 @@ case "panel":
   print("Stick X: \(two(7)) of 4095, Y: \(two(9)) of 4095")
   print("Stick Left: \(d[11] == 1 ? "CC7" : "CC11"), Spare: \(["Looper", "Panic", "Sustain"][Int(min(d[12], 2))]), Octave: \(Int(d[13]) - 2)")
 default:
-  print("reface_tool download | panel"); exit(2)
+  print("noface_tool download | panel"); exit(2)
 }
