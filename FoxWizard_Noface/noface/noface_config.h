@@ -54,6 +54,8 @@ constexpr int NOFACE_JOY_DEAD = 240;     // the stick's rest, in ADC counts each
 // pitch bend topped out at 4800 of 8191 (586), mod at 80 of 127 (630). The lowest is the cutoff, so every side reaches full,
 // and the stick past it stays at full.
 constexpr int NOFACE_JOY_REACH = 586;
+// Pitch bend reached 7000 of 8191 with that, so up and down count full at 586 x 7000 / 8191.
+constexpr int NOFACE_JOY_REACH_Y = 501;
 constexpr uint8_t NOFACE_KNOB_CC = 74;  // the velocity knob's CC when switched to CC (Shift + A#3): 74, the usual filter cutoff
 constexpr int NOFACE_VEL_POT_PIN = 10;  // all the way down leaves velocity alone, all the way up plays every key at 127
 
