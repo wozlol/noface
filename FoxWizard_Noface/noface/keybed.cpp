@@ -2,6 +2,9 @@
 // are MIDI bytes on channel 1 that the main brain reads as its TRS/DIN input, so Patchling routes the keys as "TRS/DIN In".
 
 #include <Arduino.h>
+#include "esp_sleep.h"
+#include "driver/gpio.h"
+#include "driver/rtc_io.h"
 #include <math.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -14,6 +17,7 @@
 #include "hotkeys.h"
 
 volatile uint32_t nofaceLastUseMs = 0;
+volatile bool nofaceSleepNow = false;
 NofacePanel nofacePanel = {0, SPARE_LOOPER, SHIFT_OFF, 0xFF, 0, 0, false, STICK_CC11, 0, 0, 0, 0, -1, 0,
                             0, 0, 0, 0, false, false, 0, 0, 120, 0, -2, false, NOFACE_KEY_CHANNEL, 0, 0, 0, false, 0, 127, 0, 0, 0xFF, false, 0, {0}, false}; // in field order
 
@@ -51,6 +55,29 @@ void showShift() {
 
 void strobeIdle() {
   for (int bk = 0; bk < 7; bk++) digitalWrite(NOFACE_BK_PINS[bk], HIGH);
+}
+
+// Deep sleep that a key or button wakes. Every strobe is held LOW, so a press pulls its sense line LOW. Only sense lines the chip
+// can watch while asleep (GPIO 0-21) and that rest HIGH right now are watched. Waking restarts the keyboard.
+void sleepUntilPress() {
+  for (int bk = 0; bk < 7; bk++) digitalWrite(NOFACE_BK_PINS[bk], LOW);
+  delay(5);
+  uint64_t mask = 0;
+  for (int mk = 0; mk < 12; mk++) {
+    const int pin = NOFACE_MK_PINS[mk];
+    if (pin > 21 || digitalRead(pin) == LOW) continue;
+    mask |= 1ULL << pin;
+  }
+  for (int bk = 0; bk < 7; bk++) gpio_hold_en((gpio_num_t)NOFACE_BK_PINS[bk]);
+  gpio_deep_sleep_hold_en();
+  esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_PERIPH, ESP_PD_OPTION_ON); // keeps the pull-ups on
+  if (mask) esp_sleep_enable_ext1_wakeup(mask, ESP_EXT1_WAKEUP_ANY_LOW);
+  for (int pin = 0; pin <= 21; pin++) {
+    if (!(mask & (1ULL << pin))) continue;
+    rtc_gpio_pulldown_dis((gpio_num_t)pin);
+    rtc_gpio_pullup_en((gpio_num_t)pin);
+  }
+  esp_deep_sleep_start();
 }
 
 void selectStrobe(int bk) {
@@ -292,7 +319,6 @@ void serviceKeyChannel() {
 bool stickPrimed = false;
 void showAnalog(uint8_t what, int value, uint16_t permille) {
   if (!stickPrimed || stickResend) return;
-  nofaceLastUseMs = millis();
   nofacePanel.stickWhat = what;
   nofacePanel.stickValue = (int16_t)value;
   nofacePanel.analogBar = permille > 1000 ? 1000 : permille;
@@ -500,6 +526,7 @@ void keybedTask(void *) {
   uint16_t batteryTicks = 0;
   nofaceBatterySample();
   for (;;) {
+    if (nofaceSleepNow) sleepUntilPress();
     scanOnce();
     if (++slow >= 8) { // about every 12 ms
       slow = 0;
@@ -532,6 +559,9 @@ void nofaceKeybedStart() {
     nofacePanel.knobMode = p.getUChar("knob", KNOB_VELOCITY) == KNOB_CC ? KNOB_CC : KNOB_VELOCITY;
     p.end();
   }
+  for (int bk = 0; bk < 7; bk++) gpio_hold_dis((gpio_num_t)NOFACE_BK_PINS[bk]); // held LOW through a sleep
+  gpio_deep_sleep_hold_dis();
+  for (int mk = 0; mk < 12; mk++) if (NOFACE_MK_PINS[mk] <= 21) rtc_gpio_deinit((gpio_num_t)NOFACE_MK_PINS[mk]); // back to plain pins
   for (int bk = 0; bk < 7; bk++) pinMode(NOFACE_BK_PINS[bk], OUTPUT);
   for (int mk = 0; mk < 12; mk++) pinMode(NOFACE_MK_PINS[mk], INPUT_PULLUP);
   strobeIdle();

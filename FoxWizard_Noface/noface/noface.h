@@ -41,7 +41,8 @@ void nofaceLedWrite(uint8_t pin, uint8_t level);                 // the main bra
 void nofaceLooperStatus(uint8_t state, bool overdub, bool paused, uint8_t bars); // main loop, every pass. bars 0 is Free
 void nofaceMainStatus(uint16_t bpm, uint8_t buttonAction);       // main loop, every pass
 void nofaceBluetoothStatus(bool pairing, bool deviceConnected);   // main loop, every pass: adding devices, a phone or computer connected
-extern volatile uint32_t nofaceLastUseMs;                        // the last key, button, knob or stick move, for the battery sleep
+extern volatile uint32_t nofaceLastUseMs;                        // the last key or button, for the battery sleep
+extern volatile bool nofaceSleepNow;                             // the screen task asks the keybed task to sleep the chip
 void nofaceBluetoothPaired(const char *name);                    // a Bluetooth MIDI device connected
 
 // What the OLED shows, written by the keybed task.

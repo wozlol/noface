@@ -69,7 +69,7 @@ void lastName(char *out, size_t n) {
   }
   if (k >= 37 || !NOFACE_HOTKEYS[k].name) return;
   const NofaceHotkey &h = NOFACE_HOTKEYS[k];
-  if (h.kind == HK_SPARE_NEXT) snprintf(out, n, "Spare: %s", NOFACE_SPARE_NAMES[nofacePanel.spare % SPARE_COUNT]);
+  if (h.kind == HK_SPARE_NEXT) snprintf(out, n, "BtnB: %s", NOFACE_SPARE_NAMES[nofacePanel.spare % SPARE_COUNT]);
   else if (h.kind == HK_STICK_LEFT) snprintf(out, n, "Stick: %s", NOFACE_STICK_NAMES[nofacePanel.stickLeft % STICK_COUNT]);
   else if (h.kind == HK_OCT_DOWN || h.kind == HK_OCT_UP) snprintf(out, n, "Octave %+d", (int)nofacePanel.octave);
   else if (h.kind == HK_GUIDE) out[0] = 0; // the page itself shows
@@ -94,10 +94,10 @@ void drawText(int x, int y, const char *text) {
   const size_t n = (size_t)(at - text) + 7; // up to the end of the word
   snprintf(head, sizeof(head), "%.*s", (int)n, text);
   oled.drawStr(x, y, head);
-  const int dotX = x + oled.getStrWidth(head) + 4;
+  const int dotX = x + oled.getStrWidth(head) + 6 + 2; // a space, then the dot
   if (nofacePanel.pedalDown) oled.drawDisc(dotX, y - 4, 2);
   else oled.drawCircle(dotX, y - 4, 2);
-  if (text[n]) oled.drawStr(dotX + 3, y, text + n); // the rest, after a gap for the dot
+  if (text[n]) oled.drawStr(dotX + 3, y, text + n); // the rest starts with its own space
 }
 
 void draw() {
@@ -119,8 +119,8 @@ void draw() {
     oled.drawStr(128 - oled.getStrWidth(line), 8, line);
     snprintf(line, sizeof(line), "Ch%d", nofacePanel.keyChannel + 1); // the keys' own channel, between Bars ("16 Bars" ends at 55) and Oct (from 92)
     oled.drawStr(74 - oled.getStrWidth(line) / 2, 8, line);
-    snprintf(line, sizeof(line), "Spare: %s", NOFACE_SPARE_NAMES[nofacePanel.spare % SPARE_COUNT]);
-    drawText(0, 18, line);
+    snprintf(line, sizeof(line), "BtnB: %s", NOFACE_SPARE_NAMES[nofacePanel.spare % SPARE_COUNT]);
+    oled.drawStr(0, 18, line);
     int mv, pct;
     if (nofaceBattery(mv, pct)) snprintf(line, sizeof(line), "%d%%", pct);
     else snprintf(line, sizeof(line), "Bat --");
@@ -225,19 +225,21 @@ void oledTask(void *) {
       shownChanges = changes - 1;
     }
     // On battery (the percent shows), 15 minutes with no use: the screen says so, then the chip sleeps until switched off and on.
+    // Fresh time and a signed gap: a press after this pass began must count as use, never as a long wait.
     const uint32_t lastUse = (int32_t)(lastMusicMs - nofaceLastUseMs) > 0 ? lastMusicMs : nofaceLastUseMs;
-    if (pct >= 0 && now - lastUse >= NOFACE_SLEEP_MS) {
+    if (pct >= 0 && (int32_t)(millis() - lastUse) >= (int32_t)NOFACE_SLEEP_MS) {
       if (nofacePanel.spareDirty) saveSpare();
       if (nofacePanel.oledAddress) {
         oled.clearBuffer();
         oled.setFont(u8g2_font_6x10_tf);
         oled.drawStr(0, 12, "Sleeping.");
-        oled.drawStr(0, 26, "Switch Off And On.");
+        oled.drawStr(0, 26, "Press A Key To Wake.");
         oled.sendBuffer();
         vTaskDelay(pdMS_TO_TICKS(3000));
         oled.setPowerSave(1);
       }
-      esp_deep_sleep_start(); // no wake source: only power off and on starts it again
+      nofaceSleepNow = true; // the keybed task owns the matrix pins, it sleeps the chip
+      for (;;) vTaskDelay(pdMS_TO_TICKS(1000));
     }
     vTaskDelay(pdMS_TO_TICKS(20));
   }

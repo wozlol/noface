@@ -31,7 +31,7 @@ static const NofaceHotkey NOFACE_HOTKEYS[37] = {
   {HK_OCT_UP, 0, 0, "Octave Up"},                                   // D2
   {HK_KEY_CH_UP, 0, 0, "Key Ch Up"},                                // D#2
   {HK_MAIN, NOFACE_ACT_PANIC, 0, "Panic"},                          // E2
-  {HK_SPARE_NEXT, 0, 0, "Spare Button"},                            // F2
+  {HK_SPARE_NEXT, 0, 0, "Button B"},                                // F2
   {HK_STICK_LEFT, 0, 0, "Stick Right"},                             // F#2
   {HK_MAIN, NOFACE_ACT_ECHO_TOGGLE, 0, "Echo On/Off"},              // G2
   {HK_MAIN, NOFACE_ACT_ARP_DIV_STEP, 0, "Arp Slower"},              // G#2
@@ -69,7 +69,7 @@ static const NofaceHotkey NOFACE_HOTKEYS[37] = {
 
 // The Guide while Shift is on, one page per octave, C5 turns the page. Each page lists its keys in order from its first key.
 static const char *const NOFACE_GUIDE[3][3] = {
-  {"C2 Oct- Ch- Oct+ Ch+", "Panic Spare Stick Echo", "Arp- Tap Arp+ BT"},
+  {"C2 Oct- Ch- Oct+ Ch+", "Panic BtnB Stick Echo", "Arp- Tap Arp+ BT"},
   {"C3 St1 Bpm- St1/2 Bpm+", "St1/4 St1/8 Bar- St1/16", "Bar+ St1/32 Knob Porta"},
   {"C4 Play Sost Stop Soft", "Undo Redo Leg CC80 81", "82 83 Del C5 Next/USB"},
 };
