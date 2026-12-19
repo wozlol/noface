@@ -11,6 +11,9 @@
 #include "noface.h"
 #include "noface_config.h"
 #include "hotkeys.h"
+#include "esp_sleep.h"
+
+extern uint32_t lastMusicMs; // the main brain's last note in or out, so a playing loop or MIDI passing through keeps it awake
 
 namespace {
 
@@ -122,18 +125,23 @@ void draw() {
     if (nofaceBattery(mv, pct)) snprintf(line, sizeof(line), "%d%%", pct);
     else snprintf(line, sizeof(line), "Bat --");
     oled.drawStr(128 - oled.getStrWidth(line), 18, line);
-    if (name[0]) drawText(0, 28, name);
+    int leftW = 0; // how far the bottom left text reaches, woz.lol shows to its right when there is room
+    if (name[0]) { drawText(0, 28, name); leftW = oled.getStrWidth(name) + 10; }
     else if (nofacePanel.pairedAtMs && millis() - nofacePanel.pairedAtMs < PAIRED_SHOWN_MS) {
       snprintf(line, sizeof(line), "Paired: %s", nofacePanel.pairedName);
       oled.drawStr(0, 28, line);
+      leftW = oled.getStrWidth(line);
     }
-    else if (nofacePanel.pairing) oled.drawStr(0, 28, "Pairing...");
+    else if (nofacePanel.pairing) { oled.drawStr(0, 28, "Pairing..."); leftW = oled.getStrWidth("Pairing..."); }
     else if (nofacePanel.lastNote < 128) { // the last note played, as C4 60 (60 is C4, so the lowest key is C2 36 at Oct 0)
       static const char *const names[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
       const int n = nofacePanel.lastNote;
       snprintf(line, sizeof(line), "%s%d %d", names[n % 12], n / 12 - 1, n);
       oled.drawStr(0, 28, line);
+      leftW = oled.getStrWidth(line);
     }
+    const int brandW = oled.getStrWidth("woz.lol");
+    if (leftW + 6 <= 128 - brandW) oled.drawStr(128 - brandW, 28, "woz.lol");
     if (name[0] && nofacePanel.lastKey == NOFACE_SHOW_STICK) {
       oled.drawHLine(0, 31, (nofacePanel.analogBar * 128 + 500) / 1000);
       for (int x : {0, 32, 64, 96, 127}) oled.drawPixel(x, 30); // min, 1/4, mid, 3/4, max
@@ -215,6 +223,21 @@ void oledTask(void *) {
     if (pct != shownPct) { // the battery line follows the reading
       shownPct = pct;
       shownChanges = changes - 1;
+    }
+    // On battery (the percent shows), 15 minutes with no use: the screen says so, then the chip sleeps until switched off and on.
+    const uint32_t lastUse = (int32_t)(lastMusicMs - nofaceLastUseMs) > 0 ? lastMusicMs : nofaceLastUseMs;
+    if (pct >= 0 && now - lastUse >= NOFACE_SLEEP_MS) {
+      if (nofacePanel.spareDirty) saveSpare();
+      if (nofacePanel.oledAddress) {
+        oled.clearBuffer();
+        oled.setFont(u8g2_font_6x10_tf);
+        oled.drawStr(0, 12, "Sleeping.");
+        oled.drawStr(0, 26, "Switch Off And On.");
+        oled.sendBuffer();
+        vTaskDelay(pdMS_TO_TICKS(3000));
+        oled.setPowerSave(1);
+      }
+      esp_deep_sleep_start(); // no wake source: only power off and on starts it again
     }
     vTaskDelay(pdMS_TO_TICKS(20));
   }

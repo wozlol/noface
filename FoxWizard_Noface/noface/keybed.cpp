@@ -13,6 +13,7 @@
 #include "noface_pipe.h"
 #include "hotkeys.h"
 
+volatile uint32_t nofaceLastUseMs = 0;
 NofacePanel nofacePanel = {0, SPARE_LOOPER, SHIFT_OFF, 0xFF, 0, 0, false, STICK_CC11, 0, 0, 0, 0, -1, 0,
                             0, 0, 0, 0, false, false, 0, 0, 120, 0, -2, false, NOFACE_KEY_CHANNEL, 0, 0, 0, false, 0, 127, 0, 0, 0xFF, false, 0, {0}, false}; // in field order
 
@@ -160,6 +161,7 @@ void hotkey(int k, bool down) {
 }
 
 void noteOn(int bk, int position, int velocity) {
+  nofaceLastUseMs = millis();
   const int key = noteNumber(bk, position);
   if (key < 0) return;
   if (shiftOn()) {
@@ -234,6 +236,7 @@ void showButton(uint8_t which) {
 }
 
 void onCellEdge(int mk, bool down) {
+  nofaceLastUseMs = millis();
   if (mk == NOFACE_CELL_SHIFT) onShift(down);
   if (mk == NOFACE_CELL_SPARE) onSpare(down);
   if (down && mk == NOFACE_CELL_SPARE) showButton(NOFACE_SHOW_SPARE);
@@ -289,6 +292,7 @@ void serviceKeyChannel() {
 bool stickPrimed = false;
 void showAnalog(uint8_t what, int value, uint16_t permille) {
   if (!stickPrimed || stickResend) return;
+  nofaceLastUseMs = millis();
   nofacePanel.stickWhat = what;
   nofacePanel.stickValue = (int16_t)value;
   nofacePanel.analogBar = permille > 1000 ? 1000 : permille;

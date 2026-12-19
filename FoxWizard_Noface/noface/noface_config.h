@@ -28,6 +28,7 @@ constexpr uint32_t NOFACE_USB_HOLD_MS = 2000;     // Shift + B3 held this long s
 // ---- Battery on the screen: battery straight to the sense pin (NiMH only, no divider) ------------------------------------------
 constexpr int NOFACE_BAT_PIN = 14;          // battery + ahead of the boost converter
 constexpr int NOFACE_BAT_CELLS = 2;         // NiMH AA cells in series
+constexpr uint32_t NOFACE_SLEEP_MS = 15UL * 60 * 1000; // on battery, this long with no use and the keyboard sleeps until switched off and on
 constexpr int NOFACE_BAT_NONE_MV = 1500;    // below this no battery is seen and the screen shows --
 
 // ---- OLED, 0.91" SSD1306 128x32 on I2C ---------------------------------------------------------------------------------------
