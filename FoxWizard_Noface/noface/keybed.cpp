@@ -309,13 +309,15 @@ int readAvg(int pin) {
   for (int i = 0; i < 4; i++) sum += analogRead(pin);
   return sum >> 2;
 }
-// Each read moves 1/2^shift of the way: the stick 1/4 (about 40 ms to settle at 12 ms reads, no lag a player feels), the knobs 1/8.
+// A move bigger than the ADC's wander lands at once, so a control at its end reads its end the same moment. Only inside that
+// wander does a read move 1/2^shift of the way, which keeps a resting stick or knob still.
+constexpr int SMOOTH_BAND = 32; // counts of 4095, the ESP32 ADC's wander at rest
 struct Smooth {
   uint8_t shift;
   int32_t acc = -1;
   int step(int raw) {
-    if (acc < 0) acc = raw << shift;
-    acc += raw - (acc >> shift);
+    if (acc < 0 || abs(raw - (acc >> shift)) > SMOOTH_BAND) acc = raw << shift;
+    else acc += raw - (acc >> shift);
     return acc >> shift;
   }
 };
@@ -324,7 +326,8 @@ Smooth smoothX{2}, smoothY{2}, smoothVel{3}, smoothCeiling{3};
 // A 0-127 value that moves only when the reading is 1.5 steps away from where it was sent, so a resting knob or stick never
 // flickers between two numbers. The ends always land.
 int hold127(int raw4095, int last) {
-  const int target = raw4095 * 127 / 4095;
+  constexpr int END = 40; // within this of either end counts as the end, so 0 and 127 land even if the ADC falls short
+  const int target = raw4095 >= 4095 - END ? 127 : raw4095 <= END ? 0 : (raw4095 - END) * 127 / (4095 - 2 * END);
   if (last < 0) return target;
   const int lastCenter = last * 4095 / 127;
   if (abs(raw4095 - lastCenter) < 48 && target != 0 && target != 127) return last;
