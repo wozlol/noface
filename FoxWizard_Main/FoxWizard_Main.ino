@@ -7883,6 +7883,9 @@ void bleActivate(uint8_t h, uint8_t slot) {
   if (slot <= HOST_SLOTS) bleReserveWanted |= (uint8_t)(1 << (slot - 1)); // a USB Host slot it holds stays held, whatever the host brain does
   bleKnownDirty = true;
   bleMarkChanged();
+#ifdef FW_NOFACE
+  if (!usb) nofaceBluetoothPaired(bleHandleName[h][0] ? bleHandleName[h] : "Bluetooth");
+#endif
 }
 
 // A handle's device is gone (or never got a slot). Its notes are released as for a real Note Off.
@@ -8034,6 +8037,15 @@ void handleS3Control(const uint8_t packet[4]) {
     fwRelayReply(fw::relay::TARGET_BLE, packet);
   } else if (type == CONTROL_BLE_EVENT) {
     if (packet[1] == BLE_EVENT_CLEAR_ALL) bleClearAll();
+    else if (packet[1] == BLE_EVENT_REPLACED && packet[2] >= 1 && packet[2] <= BLE_MAIN_HANDLES) { // module 18: forgotten to make room
+      const uint8_t h = packet[2], slot = bleHandleSlot[h];
+      if (slot) {
+        bleHandleLeft(h);
+        slotTable.forget(slot);
+        bleKnownDirty = true;
+        bleMarkChanged();
+      }
+    }
   } else if (type == CONTROL_USB_ACTIVITY) {
     if (packet[2] == 1) noteActivity(ledUsb);                    // a USB device port: the USB light, as the FoxWizard's own USB device port
     else if (hostPresent()) linkSend(LINK_PORT_CONTROL, packet); // a USB host port: the USB Host side's light
@@ -8659,6 +8671,7 @@ void loop() {
   nofaceServiceHotkeys();
   nofaceLooperStatus(looperState(), looper.overdubbing(), looper.paused(), nofaceLoopBars());
   nofaceMainStatus(globalSettings.bpm ? globalSettings.bpm : 120, globalSettings.buttonAction);
+  nofaceBluetoothStatus((s3Flags & 2) != 0, (s3Flags & 1) != 0);
 #endif
   servicePresets(); // after every input of this pass, before anything that reads the routes
   servicePresetImage();
