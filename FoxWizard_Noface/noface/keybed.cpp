@@ -14,7 +14,7 @@
 #include "hotkeys.h"
 
 NofacePanel nofacePanel = {0, SPARE_LOOPER, SHIFT_OFF, 0xFF, 0, 0, false, STICK_CC11, 0, 0, 0, 0, -1, 0,
-                            0, 0, 0, 0, false, false, 0, 0, 120, 0, -2, false, NOFACE_KEY_CHANNEL, 0, 0, 0, false, 0, 127, 0, 0, 0xFF}; // in field order
+                            0, 0, 0, 0, false, false, 0, 0, 120, 0, -2, false, NOFACE_KEY_CHANNEL, 0, 0, 0, false, 0, 127, 0, 0, 0xFF, false, 0, {0}}; // in field order
 
 namespace {
 
@@ -598,6 +598,28 @@ void nofaceLooperStatus(uint8_t state, bool overdub, bool paused, uint8_t bars) 
   nofacePanel.loopOverdub = overdub;
   nofacePanel.loopPaused = paused;
   nofacePanel.loopBars = bars;
+  panelChanged();
+}
+
+// Pairing ends the moment a device connects, so a connection up to 5 s after it ended was found by it. A reconnect at power on is not.
+uint32_t pairingEndedMs = 0;
+bool pairingFound() { return nofacePanel.pairing || (pairingEndedMs && millis() - pairingEndedMs < 5000); }
+
+void nofaceBluetoothStatus(bool pairing, bool deviceConnected) {
+  static bool deviceWas = false;
+  if (deviceConnected && !deviceWas && pairingFound()) nofaceBluetoothPaired("Phone Or Computer"); // it connected to the keyboard
+  deviceWas = deviceConnected;
+  if (pairing == nofacePanel.pairing) return;
+  if (!pairing) pairingEndedMs = millis() | 1;
+  nofacePanel.pairing = pairing;
+  panelChanged();
+}
+
+void nofaceBluetoothPaired(const char *name) {
+  if (!pairingFound()) return;
+  pairingEndedMs = 0; // one name per pairing
+  snprintf(nofacePanel.pairedName, sizeof(nofacePanel.pairedName), "%s", name);
+  nofacePanel.pairedAtMs = millis() | 1;
   panelChanged();
 }
 

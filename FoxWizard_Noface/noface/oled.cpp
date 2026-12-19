@@ -17,6 +17,7 @@ namespace {
 U8G2_SSD1306_128X32_UNIVISION_F_HW_I2C oled(U8G2_R0, U8X8_PIN_NONE, NOFACE_OLED_SCL_PIN, NOFACE_OLED_SDA_PIN);
 
 constexpr uint32_t LAST_SHOWN_MS = 2000; // how long a Shift + key's name stays up
+constexpr uint32_t PAIRED_SHOWN_MS = 5000; // how long the name of a device that just paired stays up
 
 
 // The looper as tape machines show it, top left: a filled circle recording or overdubbing, a triangle playing, an open circle armed,
@@ -109,6 +110,11 @@ void draw() {
     else snprintf(line, sizeof(line), "Bat --");
     oled.drawStr(128 - oled.getStrWidth(line), 18, line);
     if (name[0]) oled.drawStr(0, 28, name);
+    else if (nofacePanel.pairedAtMs && millis() - nofacePanel.pairedAtMs < PAIRED_SHOWN_MS) {
+      snprintf(line, sizeof(line), "Paired: %s", nofacePanel.pairedName);
+      oled.drawStr(0, 28, line);
+    }
+    else if (nofacePanel.pairing) oled.drawStr(0, 28, "Pairing...");
     else if (nofacePanel.lastNote < 128) { // the last note played, as C4 60 (60 is C4, so the lowest key is C2 36 at Oct 0)
       static const char *const names[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
       const int n = nofacePanel.lastNote;
@@ -122,7 +128,8 @@ void draw() {
   } else {
     oled.setFont(u8g2_font_6x10_tf);
     oled.drawStr(0, 7, nofacePanel.shift == SHIFT_LOCKED ? "ShiftLocked" : "Shift");
-    snprintf(line, sizeof(line), "Guide %d/3", nofacePanel.guidePage + 1);
+    if (nofacePanel.pairing) snprintf(line, sizeof(line), "Pairing...");
+    else snprintf(line, sizeof(line), "Guide %d/3", nofacePanel.guidePage + 1);
     oled.drawStr(128 - oled.getStrWidth(line), 7, line);
     if (nofacePanel.usbHolding) {
       oled.drawStr(0, 22, nofaceUsbIsDevice() ? "Hold For USB Host" : "Hold For USB Device");
@@ -178,6 +185,11 @@ void oledTask(void *) {
     const uint32_t changes = nofacePanel.changes;
     // Redraw on a change, and once when a Shift + key's name times out.
     const bool nameDue = nameUp && now - nofacePanel.lastAtMs >= LAST_SHOWN_MS;
+    static uint32_t pairedShown = 0; // redraw once when a paired name times out
+    if (nofacePanel.pairedAtMs && now - nofacePanel.pairedAtMs >= PAIRED_SHOWN_MS && pairedShown != nofacePanel.pairedAtMs) {
+      pairedShown = nofacePanel.pairedAtMs;
+      nofacePanel.changes = nofacePanel.changes + 1;
+    }
     if (changes != shownChanges || nameDue) {
       shownChanges = changes;
       shownAt = now;

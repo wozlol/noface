@@ -40,6 +40,8 @@ bool nofaceHotkeyPop(uint8_t &type, uint8_t &a, bool &down); // main loop: the n
 void nofaceLedWrite(uint8_t pin, uint8_t level);                 // the main brain's analogWrite to a light, shown on the screen
 void nofaceLooperStatus(uint8_t state, bool overdub, bool paused, uint8_t bars); // main loop, every pass. bars 0 is Free
 void nofaceMainStatus(uint16_t bpm, uint8_t buttonAction);       // main loop, every pass
+void nofaceBluetoothStatus(bool pairing, bool deviceConnected);   // main loop, every pass: adding devices, a phone or computer connected
+void nofaceBluetoothPaired(const char *name);                    // a Bluetooth MIDI device connected
 
 // What the OLED shows, written by the keybed task.
 enum : uint8_t { SHIFT_OFF = 0, SHIFT_HELD, SHIFT_LOCKED };
@@ -74,6 +76,9 @@ struct NofacePanel {
   volatile uint8_t knobMode;    // KNOB_*, the velocity knob's job, Shift + A#3, saved
   volatile uint8_t ccOn;        // the Shift + key CC toggles that are on, one bit each, see HK_CC
   volatile uint8_t lastNote;    // the last note the keys played, 0xFF none yet, bottom left of the screen
+  volatile bool pairing;        // the Bluetooth side is adding devices: Pairing... on the screen
+  volatile uint32_t pairedAtMs; // when a device connected, its name shows for PAIRED_SHOWN_MS, 0 none
+  char pairedName[17];          // that device's name
 };
 constexpr uint8_t NOFACE_SHOW_FW = 40, NOFACE_SHOW_SPARE = 41, NOFACE_SHOW_STICK = 42, NOFACE_SHOW_LIVE_CH = 43; // lastKey values past the 37 keys
 enum : uint8_t { STICK_SHOW_MOD = 0, STICK_SHOW_EXP, STICK_SHOW_VOL, STICK_SHOW_BEND, STICK_SHOW_VEL, STICK_SHOW_KNOB_CC,
