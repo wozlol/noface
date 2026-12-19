@@ -1,7 +1,7 @@
 #pragma once
 
 // Shift + key: what each of the 37 keys does while Shift is on. Index 0 is C2, 36 is C5.
-// C2-B2 play and setup, C3-A3 Stutter (longest on the left), C4-C5 Looper (the Launchpad side column's order). The rest send CCs.
+// C2-B2 play and setup, C3-A3 Stutter (1 bar on the left, down to 1/32), C4-C5 Looper (the Launchpad side column's order). The rest send CCs.
 
 #include <stdint.h>
 #include "noface.h"
@@ -39,16 +39,16 @@ static const NofaceHotkey NOFACE_HOTKEYS[37] = {
   {HK_MAIN, NOFACE_ACT_ARP_DIV_STEP, 1, "Arp Faster"},              // A#2
   {HK_BLUETOOTH, 0, 0, "Bluetooth"},                                // B2
   // C3 octave: Stutter while held
-  {HK_MAIN, NOFACE_ACT_STUTTER_LENGTH, 5, "Stutter 4 Bars"},        // C3
+  {HK_MAIN, NOFACE_ACT_STUTTER_LENGTH, 3, "Stutter 1 Bar"},         // C3
   {HK_MAIN, NOFACE_ACT_BPM, 0, "BPM Down"},    // C#3
-  {HK_MAIN, NOFACE_ACT_STUTTER_LENGTH, 4, "Stutter 2 Bars"},        // D3
+  {HK_MAIN, NOFACE_ACT_STUTTER_LENGTH, 2, "Stutter 1/2 Bar"},       // D3
   {HK_MAIN, NOFACE_ACT_BPM, 1, "BPM Up"},      // D#3
-  {HK_MAIN, NOFACE_ACT_STUTTER_LENGTH, 3, "Stutter 1 Bar"},         // E3
-  {HK_MAIN, NOFACE_ACT_STUTTER_LENGTH, 2, "Stutter 1/2 Bar"},       // F3
+  {HK_MAIN, NOFACE_ACT_STUTTER_LENGTH, 1, "Stutter 1/4 Bar"},       // E3
+  {HK_MAIN, NOFACE_ACT_STUTTER_LENGTH, 0, "Stutter 1/8 Bar"},       // F3
   {HK_MAIN, NOFACE_ACT_BARS, 0, "Bars Down"},  // F#3
-  {HK_MAIN, NOFACE_ACT_STUTTER_LENGTH, 1, "Stutter 1/4 Bar"},       // G3
+  {HK_MAIN, NOFACE_ACT_STUTTER_LENGTH, 6, "Stutter 1/16 Bar"},      // G3
   {HK_MAIN, NOFACE_ACT_BARS, 1, "Bars Up"},    // G#3
-  {HK_MAIN, NOFACE_ACT_STUTTER_LENGTH, 0, "Stutter 1/8 Bar"},       // A3
+  {HK_MAIN, NOFACE_ACT_STUTTER_LENGTH, 7, "Stutter 1/32 Bar"},      // A3
   {HK_KNOB_MODE, 0, 0, "Knob"},                                      // A#3
   {HK_CC, 0, 65, "CC65 Portamento"},                                 // B3
   // C4 octave: Looper
@@ -70,7 +70,7 @@ static const NofaceHotkey NOFACE_HOTKEYS[37] = {
 // The Guide while Shift is on, one page per octave, C5 turns the page. Each page lists its keys in order from its first key.
 static const char *const NOFACE_GUIDE[3][3] = {
   {"C2 Oct- Ch- Oct+ Ch+", "Panic Spare Stick Echo", "Arp- Tap Arp+ BT"},
-  {"C3 St4 Bpm- St2 Bpm+", "St1 St1/2 Bar- St1/4", "Bar+ St1/8 Knob Porta"},
+  {"C3 St1 Bpm- St1/2 Bpm+", "St1/4 St1/8 Bar- St1/16", "Bar+ St1/32 Knob Porta"},
   {"C4 Play Sost Stop Soft", "Undo Redo Leg CC80 81", "82 83 Del C5 Next/USB"},
 };
 

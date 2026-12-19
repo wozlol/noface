@@ -14,7 +14,7 @@
 #include "hotkeys.h"
 
 NofacePanel nofacePanel = {0, SPARE_LOOPER, SHIFT_OFF, 0xFF, 0, 0, false, STICK_CC11, 0, 0, 0, 0, -1, 0,
-                            0, 0, 0, 0, false, false, 0, 0, 120, 0, -2, false, NOFACE_KEY_CHANNEL, 0, 0, 0, false, 0, 127, 0, 0}; // in field order
+                            0, 0, 0, 0, false, false, 0, 0, 120, 0, -2, false, NOFACE_KEY_CHANNEL, 0, 0, 0, false, 0, 127, 0, 0, 0xFF}; // in field order
 
 namespace {
 
@@ -176,6 +176,8 @@ void noteOn(int bk, int position, int velocity) {
   sentChannel[bk][position] = ch;
   const uint8_t m[3] = {(uint8_t)(0x90 | ch), (uint8_t)note, (uint8_t)velocity};
   sendBytes(m, 3);
+  nofacePanel.lastNote = (uint8_t)note; // after the note is out, the screen is second
+  panelChanged();
 }
 
 void noteOff(int bk, int position) {

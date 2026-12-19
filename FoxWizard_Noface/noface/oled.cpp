@@ -109,6 +109,12 @@ void draw() {
     else snprintf(line, sizeof(line), "Bat --");
     oled.drawStr(128 - oled.getStrWidth(line), 18, line);
     if (name[0]) oled.drawStr(0, 28, name);
+    else if (nofacePanel.lastNote < 128) { // the last note played, as C4 60 (60 is C4, so the lowest key is C2 36 at Oct 0)
+      static const char *const names[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+      const int n = nofacePanel.lastNote;
+      snprintf(line, sizeof(line), "%s%d %d", names[n % 12], n / 12 - 1, n);
+      oled.drawStr(0, 28, line);
+    }
     if (name[0] && nofacePanel.lastKey == NOFACE_SHOW_STICK) {
       oled.drawHLine(0, 31, (nofacePanel.analogBar * 128 + 500) / 1000);
       for (int x : {0, 32, 64, 96, 127}) oled.drawPixel(x, 30); // min, 1/4, mid, 3/4, max

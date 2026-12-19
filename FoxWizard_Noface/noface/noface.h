@@ -73,6 +73,7 @@ struct NofacePanel {
   volatile uint8_t ceiling127;  // the ceiling knob, 0-127, held steady
   volatile uint8_t knobMode;    // KNOB_*, the velocity knob's job, Shift + A#3, saved
   volatile uint8_t ccOn;        // the Shift + key CC toggles that are on, one bit each, see HK_CC
+  volatile uint8_t lastNote;    // the last note the keys played, 0xFF none yet, bottom left of the screen
 };
 constexpr uint8_t NOFACE_SHOW_FW = 40, NOFACE_SHOW_SPARE = 41, NOFACE_SHOW_STICK = 42, NOFACE_SHOW_LIVE_CH = 43; // lastKey values past the 37 keys
 enum : uint8_t { STICK_SHOW_MOD = 0, STICK_SHOW_EXP, STICK_SHOW_VOL, STICK_SHOW_BEND, STICK_SHOW_VEL, STICK_SHOW_KNOB_CC,
