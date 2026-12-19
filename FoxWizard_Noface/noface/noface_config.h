@@ -50,6 +50,10 @@ constexpr int NOFACE_CEILING_POT_PIN = 11; // CC7 at the stick's center when Sti
 constexpr int NOFACE_JOY_Y_PIN = 13;    // pitch bend, down raises the pitch
 constexpr bool NOFACE_JOY_Y_INVERT = false;
 constexpr int NOFACE_JOY_DEAD = 240;     // the stick's rest, in ADC counts each way of center (of 4095)
+// How far the stick really reaches, as a share of the way from the dead zone to the ADC's end, in thousandths. Seen on hardware:
+// pitch bend topped out at 4800 of 8191 (586), mod at 80 of 127 (630). The lowest is the cutoff, so every side reaches full,
+// and the stick past it stays at full.
+constexpr int NOFACE_JOY_REACH = 586;
 constexpr uint8_t NOFACE_KNOB_CC = 74;  // the velocity knob's CC when switched to CC (Shift + A#3): 74, the usual filter cutoff
 constexpr int NOFACE_VEL_POT_PIN = 10;  // all the way down leaves velocity alone, all the way up plays every key at 127
 

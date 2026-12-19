@@ -1485,7 +1485,7 @@ function renderGlobalCard() {
         ${miniBoxMain('Button Action', `<select data-global-field="buttonAction" ${presetForced ? 'disabled title="A Preset mapping sets this"' : ''}>
           ${availableButtonActions().map((a) => `<option value="${a.value}" ${g.buttonAction === a.value ? 'selected' : ''}>${a.label}</option>`).join('')}
         </select>`)}
-        ${presetForced ? '<p class="note-hint">Set by a Preset mapping.</p>' : ''}
+        ${presetForced ? '<p class="note-hint">Stays Preset while there are 2 or more presets and a Note, CC or Launchpad button is set to Preset.</p>' : ''}
       </div>
       ${buttonExtraFields}
       ${presetSlotsBox}
@@ -1601,7 +1601,7 @@ function renderLooperRow() {
       ['Record Unrouted Notes', sw('loopUnrouted', l.loopUnrouted, !l.recordInputs), !l.recordInputs ? 'Not used while Record After Routes is on, the loop records everything the FoxWizard sends.' : ''],
       ['Auto Overdub', sw('autoOverdub', l.autoOverdub)],
       ['Hold Clears', sw('holdClears', l.holdClears)],
-      ['Record CCs', sw('recordCcs', !!l.recordCcs)],
+      ['Record CCs, Bend and Pressure', sw('recordCcs', l.recordCcs !== false)],
       ['Restart on Clock Start', sw('restartOnStart', !!l.restartOnStart)]
     ].map(([title, control, offReason]) => `<div class="looper-cell${offReason ? ' looper-cell-off' : ''}" ${offReason ? `title="${offReason}"` : ''}><p class="looper-cell-title">${title}</p><div class="looper-cell-control">${control}</div></div>`).join('')}</div>` : ''}`;
 }
@@ -1764,7 +1764,8 @@ function scalePitchClasses() {
   return new Set(steps.map((s) => (s + state.scale.root) % 12));
 }
 
-// Held notes from the FoxWizard's USB output, note number -> count.
+// Held notes from the FoxWizard's USB output, note number -> the channels holding it. As on a synth, a Note Off ends the note on
+// its channel however many Note Ons came before it, so a loop that plays the same key twice never leaves it drawn down.
 const liveNotes = new Map();
 
 // Both graphics share one viewBox height and one top line (GRAPHIC_TOP), so at the same rendered
@@ -1919,11 +1920,21 @@ function queueScaleGraphics() {
 }
 
 device.addEventListener('note', (e) => {
-  const { note, on } = e.detail;
-  const count = liveNotes.get(note) || 0;
-  if (on) liveNotes.set(note, count + 1);
-  else if (count > 1) liveNotes.set(note, count - 1);
+  const { note, on, channel } = e.detail;
+  const channels = liveNotes.get(note) || new Set();
+  if (on) channels.add(channel);
+  else channels.delete(channel);
+  if (channels.size) liveNotes.set(note, channels);
   else liveNotes.delete(note);
+  queueScaleGraphics();
+});
+
+device.addEventListener('allNotesOff', (e) => {
+  const { channel } = e.detail;
+  for (const [note, channels] of liveNotes) {
+    channels.delete(channel);
+    if (!channels.size) liveNotes.delete(note);
+  }
   queueScaleGraphics();
 });
 
@@ -2657,7 +2668,7 @@ routesContainer.addEventListener('change', (e) => {
   const field = e.target.dataset.actField;
   if (!act || !field) return;
   const wasLooper = usesLooper(act); // before applyActionField reassigns act's fields on a type change
-  const redraw = applyActionField(act, field, e.target.value);
+  const redraw = applyActionField(act, field, e.target.type === 'checkbox' ? (e.target.checked ? 1 : 0) : e.target.value);
   if (usesLooper(act)) ensureLooperMode();
   markDirty();
   // A type change here can make looperMapped() flip either way (first Looper mapping added, or

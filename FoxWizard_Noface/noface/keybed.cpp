@@ -332,8 +332,9 @@ void serviceJoystick() {
   // How far past the dead zone each way, 0-4095, from the raw ends. Mirroring swaps the two sides, so both still reach full.
   const int high = rawX > joyCenterX + dead ? (rawX - joyCenterX - dead) * 4095 / max(1, 4095 - joyCenterX - dead) : 0;
   const int low = rawX < joyCenterX - dead ? (joyCenterX - dead - rawX) * 4095 / max(1, joyCenterX - dead) : 0;
-  const int modRaw = constrain(NOFACE_JOY_X_INVERT ? low : high, 0, 4095);
-  const int otherRaw = constrain(NOFACE_JOY_X_INVERT ? high : low, 0, 4095);
+  // The stick's real reach counts as full (NOFACE_JOY_REACH), so mod, Exp and Vol reach their ends.
+  const int modRaw = constrain((NOFACE_JOY_X_INVERT ? low : high) * 1000 / NOFACE_JOY_REACH, 0, 4095);
+  const int otherRaw = constrain((NOFACE_JOY_X_INVERT ? high : low) * 1000 / NOFACE_JOY_REACH, 0, 4095);
   const int mod = hold127(modRaw, lastModCc);
   static int lastOther = -1;
   lastOther = hold127(otherRaw, lastOther);
@@ -342,7 +343,7 @@ void serviceJoystick() {
   if (abs(dy) < dead) dy = 0;
   else dy += dy > 0 ? -dead : dead;
   if (!NOFACE_JOY_Y_INVERT) dy = -dy; // down raises the pitch
-  const int span = max(1, (dy > 0 ? 4095 - joyCenterY : joyCenterY) - dead);
+  const int span = max(1, ((dy > 0 ? 4095 - joyCenterY : joyCenterY) - dead) * NOFACE_JOY_REACH / 1000); // the real reach is full
   int bend = 8192 + dy * 8191 / span;
   bend = constrain(bend, 0, 16383);
   if (mod != lastModCc) {

@@ -17,7 +17,6 @@ namespace {
 U8G2_SSD1306_128X32_UNIVISION_F_HW_I2C oled(U8G2_R0, U8X8_PIN_NONE, NOFACE_OLED_SCL_PIN, NOFACE_OLED_SDA_PIN);
 
 constexpr uint32_t LAST_SHOWN_MS = 2000; // how long a Shift + key's name stays up
-constexpr uint32_t GUIDE_STEP_MS = 2000; // how long each Guide page shows while Shift is on
 
 
 // The looper as tape machines show it, top left: a filled circle recording or overdubbing, a triangle playing, an open circle armed,
@@ -169,18 +168,6 @@ void oledTask(void *) {
     const uint32_t changes = nofacePanel.changes;
     // Redraw on a change, and once when a Shift + key's name times out.
     const bool nameDue = nameUp && now - nofacePanel.lastAtMs >= LAST_SHOWN_MS;
-    // While Shift is on the Guide steps to the next octave every 2 s, from C2 each time Shift goes on.
-    static uint32_t pageAt = 0;
-    static uint8_t lastShift = SHIFT_OFF, lastPage = 0;
-    if (nofacePanel.shift != lastShift) { lastShift = nofacePanel.shift; pageAt = now; }
-    if (nofacePanel.guidePage != lastPage) { lastPage = nofacePanel.guidePage; pageAt = now; } // C5 turned it: a full 2 s
-    if (nofacePanel.usbHolding) pageAt = now;
-    if (nofacePanel.shift != SHIFT_OFF && now - pageAt >= GUIDE_STEP_MS) {
-      pageAt = now;
-      nofacePanel.guidePage = (nofacePanel.guidePage + 1) % 3;
-      lastPage = nofacePanel.guidePage;
-      nofacePanel.changes = nofacePanel.changes + 1;
-    }
     if (changes != shownChanges || nameDue) {
       shownChanges = changes;
       shownAt = now;

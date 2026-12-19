@@ -253,11 +253,11 @@ export function bytesToEcho(b) {
 // holding the button clears and a double tap stops, 1 the other way), play/arm trigger (3), stop/clear
 // trigger (3), 37 spare. 1.93 takes the first spare for Restart on Clock Start.
 export function defaultLooper() {
-  return { bars: 0, quantize: -1, autoOverdub: false, recordInputs: false, holdClears: true, loopUnrouted: true, trigger: noTrigger(), recordCcs: false, restartOnStart: false, quantizeSwing: 0 };
+  return { bars: 0, quantize: -1, autoOverdub: false, recordInputs: false, holdClears: true, loopUnrouted: true, trigger: noTrigger(), restartOnStart: false, quantizeSwing: 0, recordCcs: true };
 }
 export function looperToBytes(l) {
   return [l.bars, l.quantize + 1, l.autoOverdub ? 1 : 0, l.recordInputs ? 1 : 0, l.holdClears ? 0 : 1,
-    l.loopUnrouted ? 0 : 1, ...triggerToBytes(l.trigger), l.recordCcs ? 1 : 0, l.restartOnStart ? 1 : 0, swingValue(l.quantizeSwing), ...new Array(36).fill(0)];
+    l.loopUnrouted ? 0 : 1, ...triggerToBytes(l.trigger), 0, l.restartOnStart ? 1 : 0, swingValue(l.quantizeSwing), l.recordCcs === false ? 1 : 0, ...new Array(35).fill(0)];
 }
 export function bytesToLooper(b) {
   return {
@@ -268,9 +268,9 @@ export function bytesToLooper(b) {
     holdClears: b[4] !== 1,
     loopUnrouted: b[5] !== 1,
     trigger: bytesToTrigger(b, 6), // 1.49: the looper's own one-button trigger
-    recordCcs: b[9] === 1, // 1.55
     restartOnStart: b[10] === 1, // 1.93
-    quantizeSwing: swingValue(b[11]) // 1.116, only used while Quantize is on
+    quantizeSwing: swingValue(b[11]), // 1.116, only used while Quantize is on
+    recordCcs: b[12] !== 1 // 2.28: CCs, pitch bend and pressure, on unless turned off
   };
 }
 
@@ -657,6 +657,11 @@ export class DeviceLink extends EventTarget {
     const type = data[0] & 0xF0;
     if ((type === 0x90 || type === 0x80) && data.length >= 3) {
       this.emit('note', { note: data[1], on: type === 0x90 && data[2] > 0, channel: data[0] & 0x0F });
+      return;
+    }
+    // All Sound Off (120) and All Notes Off (123), as Panic sends: every note on that channel ends.
+    if (type === 0xB0 && data.length >= 3 && (data[1] === 120 || data[1] === 123)) {
+      this.emit('allNotesOff', { channel: data[0] & 0x0F });
       return;
     }
     if (data[0] !== 0xF0 || data[1] !== MFR_ID || data[2] !== DEVICE_ID) return;
