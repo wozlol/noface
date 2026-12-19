@@ -79,6 +79,7 @@ struct NofacePanel {
   volatile bool pairing;        // the Bluetooth side is adding devices: Pairing... on the screen
   volatile uint32_t pairedAtMs; // when a device connected, its name shows for PAIRED_SHOWN_MS, 0 none
   char pairedName[17];          // that device's name
+  volatile bool pedalDown;      // the last CC64 the keys sent was down, the dot after the word Sustain
 };
 constexpr uint8_t NOFACE_SHOW_FW = 40, NOFACE_SHOW_SPARE = 41, NOFACE_SHOW_STICK = 42, NOFACE_SHOW_LIVE_CH = 43; // lastKey values past the 37 keys
 enum : uint8_t { STICK_SHOW_MOD = 0, STICK_SHOW_EXP, STICK_SHOW_VOL, STICK_SHOW_BEND, STICK_SHOW_VEL, STICK_SHOW_KNOB_CC,

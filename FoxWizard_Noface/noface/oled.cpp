@@ -83,6 +83,20 @@ void lastName(char *out, size_t n) {
 
 // Shift off: the looper and its bars, the octave, the Spare job and the battery, then the last button for 2 s.
 // Shift on: Shift and the Guide page, with the last Shift + key over the Guide for 2 s.
+// Draws text, and after the word Sustain a dot that is filled while the pedal is down, live.
+void drawText(int x, int y, const char *text) {
+  const char *at = strstr(text, "Sustain");
+  if (!at) { oled.drawStr(x, y, text); return; }
+  char head[32];
+  const size_t n = (size_t)(at - text) + 7; // up to the end of the word
+  snprintf(head, sizeof(head), "%.*s", (int)n, text);
+  oled.drawStr(x, y, head);
+  const int dotX = x + oled.getStrWidth(head) + 4;
+  if (nofacePanel.pedalDown) oled.drawDisc(dotX, y - 4, 2);
+  else oled.drawCircle(dotX, y - 4, 2);
+  if (text[n]) oled.drawStr(dotX + 3, y, text + n); // the rest, after a gap for the dot
+}
+
 void draw() {
   char line[32], name[32];
   lastName(name, sizeof(name));
@@ -103,12 +117,12 @@ void draw() {
     snprintf(line, sizeof(line), "Ch%d", nofacePanel.keyChannel + 1); // the keys' own channel, between Bars ("16 Bars" ends at 55) and Oct (from 92)
     oled.drawStr(74 - oled.getStrWidth(line) / 2, 8, line);
     snprintf(line, sizeof(line), "Spare: %s", NOFACE_SPARE_NAMES[nofacePanel.spare % SPARE_COUNT]);
-    oled.drawStr(0, 18, line);
+    drawText(0, 18, line);
     int mv, pct;
     if (nofaceBattery(mv, pct)) snprintf(line, sizeof(line), "%d%%", pct);
     else snprintf(line, sizeof(line), "Bat --");
     oled.drawStr(128 - oled.getStrWidth(line), 18, line);
-    if (name[0]) oled.drawStr(0, 28, name);
+    if (name[0]) drawText(0, 28, name);
     else if (nofacePanel.pairedAtMs && millis() - nofacePanel.pairedAtMs < PAIRED_SHOWN_MS) {
       snprintf(line, sizeof(line), "Paired: %s", nofacePanel.pairedName);
       oled.drawStr(0, 28, line);

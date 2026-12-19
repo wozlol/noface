@@ -14,7 +14,7 @@
 #include "hotkeys.h"
 
 NofacePanel nofacePanel = {0, SPARE_LOOPER, SHIFT_OFF, 0xFF, 0, 0, false, STICK_CC11, 0, 0, 0, 0, -1, 0,
-                            0, 0, 0, 0, false, false, 0, 0, 120, 0, -2, false, NOFACE_KEY_CHANNEL, 0, 0, 0, false, 0, 127, 0, 0, 0xFF, false, 0, {0}}; // in field order
+                            0, 0, 0, 0, false, false, 0, 0, 120, 0, -2, false, NOFACE_KEY_CHANNEL, 0, 0, 0, false, 0, 127, 0, 0, 0xFF, false, 0, {0}, false}; // in field order
 
 namespace {
 
@@ -97,6 +97,7 @@ void mainAction(uint8_t type, uint8_t a, bool down) {
 void sendSustain(bool down) {
   const uint8_t m[3] = {(uint8_t)(0xB0 | (nofacePanel.keyChannel & 0x0F)), 64, (uint8_t)(down ? 127 : 0)};
   sendBytes(m, 3);
+  if (down != nofacePanel.pedalDown) { nofacePanel.pedalDown = down; panelChanged(); } // after the pedal is out, the screen is second
 }
 
 void hotkey(int k, bool down) {
