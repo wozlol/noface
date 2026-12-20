@@ -135,7 +135,11 @@ static_assert(FW_VERSION_MAJOR <= 127 && FW_VERSION_MINOR <= 127, "a firmware ve
 constexpr uint8_t FW_CHUNK_BYTES = 128;          // firmware bytes per FW_DATA message, 147 once packed
 constexpr uint32_t FW_REBOOT_DELAY_MS = 300;     // lets the FW_END ACK reach the host before rebooting
 const char DEVICE_NAME[] = "FoxWizard Mini MIDI Multitool"; // long name sent in the SysEx IDENTITY_REPLY
+#ifdef FW_NOFACE
+const char USB_DESCRIPTOR_NAME[] = "Noface"; // the keyboard shows by its own name, Patchling accepts it
+#else
 const char USB_DESCRIPTOR_NAME[] = "FoxWizard"; // short name shown by the OS/DAW in the USB MIDI port list
+#endif
 
 constexpr uint16_t MAX_ROUTES = 60; // lowered from 64 in 1.48 when RouteData grew for Break Off a Quad, see the EEPROM layout below
 constexpr uint8_t ROUTE_NAME_MAX_LEN = 24; // ASCII characters, enforced web-side too

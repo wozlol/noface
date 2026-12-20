@@ -71,6 +71,11 @@
 #include "board_config.h"
 #include "board_check.h"
 #include "foxwizard_link.h"
+#ifdef FW_NOFACE
+static const char BLE_NAME[] = "Noface";
+#else
+static const char BLE_NAME[] = "FoxWizard";
+#endif
 #include "ble_midi.h"
 #include "usb_midi_host.h"
 #include "USB.h"
@@ -1491,7 +1496,7 @@ void setup() {
   boardCheckResult = boardCheckRun(dbg, MODULE_NAME, BT_FW_VERSION);
 
   if (radioOn) {
-    NimBLEDevice::init("FoxWizard");
+    NimBLEDevice::init(BLE_NAME);
     NimBLEDevice::setMTU(185);
 
     // BLE Device
@@ -1502,7 +1507,7 @@ void setup() {
     deviceChr->setCallbacks(&deviceCharCallbacks);
     svc->start();
     NimBLEAdvertising *adv = NimBLEDevice::getAdvertising();
-    adv->setName("FoxWizard");
+    adv->setName(BLE_NAME);
     adv->addServiceUUID(MIDI_SERVICE);
     adv->enableScanResponse(true);
     adv->start();

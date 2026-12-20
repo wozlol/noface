@@ -16,17 +16,17 @@ if [ ! -x "$TOOL" ] || [ "$(dirname "$0")/noface_tool.swift" -nt "$TOOL" ]; then
   swiftc -O "$(dirname "$0")/noface_tool.swift" -o "$TOOL"
 fi
 
-# The keyboard is the only Espressif USB device (vendor 0x303A, 12346) and the only FoxWizard plugged in. A FoxWizard unit shares
-# the name, so with one plugged in the restart request and the serial port could reach the wrong device: refuse instead.
-step "Checking that the keyboard is the only FoxWizard plugged in"
+# The keyboard is the only Espressif USB device (vendor 0x303A, 12346) and the only Noface plugged in, so the restart request and the
+# serial port cannot reach the wrong device. A keyboard still on a build from before the name: NOFACE_PORT=FoxWizard ./flash_noface.sh
+step "Checking that the keyboard is the only Noface plugged in"
 USB=$(ioreg -p IOUSB -l -w0)
 ESP=$(echo "$USB" | grep -c '"idVendor" = 12346' || true)
-FOX=$(echo "$USB" | grep -c '"USB Product Name" = "FoxWizard' || true)
+FOX=$(echo "$USB" | grep -c '"USB Product Name" = "Noface' || true)
 if [ "$ESP" -ne 1 ] || [ "$FOX" -gt 1 ]; then
-  echo "Plug in only the keyboard: found $ESP Espressif device(s) and $FOX FoxWizard device(s)"; exit 1
+  echo "Plug in only the keyboard: found $ESP Espressif device(s) and $FOX Noface device(s)"; exit 1
 fi
-if [ "$FOX" -eq 1 ] && ! echo "$USB" | grep -B60 '"idVendor" = 12346' | grep -q '"USB Product Name" = "FoxWizard'; then
-  echo "The FoxWizard plugged in is not the keyboard: unplug it and plug in only the keyboard"; exit 1
+if [ "$FOX" -eq 1 ] && ! echo "$USB" | grep -B60 '"idVendor" = 12346' | grep -q '"USB Product Name" = "Noface'; then
+  echo "The Noface plugged in is not the keyboard: unplug it and plug in only the keyboard"; exit 1
 fi
 
 port() { ls /dev/cu.usbmodem* 2>/dev/null | head -1; }
@@ -48,7 +48,7 @@ step "Flashing on $P (about 30 s)"
 step "Waiting for the keyboard to start"
 for i in $(seq 1 15); do
   sleep 1
-  if ioreg -p IOUSB -l -w0 | grep -q '"USB Product Name" = "FoxWizard"'; then step "Done: the keyboard is back as FoxWizard"; exit 0; fi
+  if ioreg -p IOUSB -l -w0 | grep -q '"USB Product Name" = "Noface"'; then step "Done: the keyboard is back as Noface"; exit 0; fi
 done
-echo "The keyboard did not come back as FoxWizard within 15 s"
+echo "The keyboard did not come back as Noface within 15 s"
 exit 1

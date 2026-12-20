@@ -8,7 +8,8 @@ func name(_ e: MIDIEndpointRef) -> String {
   return (n?.takeRetainedValue() as String?) ?? ""
 }
 
-let match = "FoxWizard"
+// The keyboard names itself Noface. NOFACE_PORT=FoxWizard reaches one still running a build from before the name.
+let match = ProcessInfo.processInfo.environment["NOFACE_PORT"] ?? "Noface"
 var client = MIDIClientRef(), inPort = MIDIPortRef(), outPort = MIDIPortRef()
 MIDIClientCreate("noface_tool" as CFString, nil, nil, &client)
 var reply: [UInt8] = []

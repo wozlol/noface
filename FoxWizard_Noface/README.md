@@ -1,6 +1,6 @@
 # FoxWizard Keyboard Build
 
-The FoxWizard router, Bluetooth side and a 4 channel sound engine on one ESP32-S3 inside the Noface keyboard. Patchling sees a Hella.
+The FoxWizard router, Bluetooth side and a 4 channel sound engine on one ESP32-S3 inside the Noface keyboard. It shows as Noface over USB and Bluetooth, and Patchling sees a Hella.
 
 ## How It Fits
 

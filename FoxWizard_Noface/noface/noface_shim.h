@@ -72,7 +72,7 @@ class NofaceUsbDevice {
   void attach() {}
   void task() {}
   const char *maker_ = "woz.lol";
-  const char *product_ = "FoxWizard";
+  const char *product_ = "Noface";
 };
 extern NofaceUsbDevice TinyUSBDevice;
 
@@ -81,7 +81,7 @@ class Adafruit_USBD_MIDI {
   void setStringDescriptor(const char *s) { name_ = s; }
   bool begin();
  private:
-  const char *name_ = "FoxWizard";
+  const char *name_ = "Noface";
 };
 
 uint32_t noface_tud_write_n(uint8_t itf, const uint8_t packets[], uint32_t n);
