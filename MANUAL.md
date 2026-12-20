@@ -241,7 +241,7 @@ Each note the route plays repeats at the echo division, fading out.
 
 | Setting | What it does |
 |---|---|
-| Global Echo | echoes everything the FoxWizard sends, not just this route |
+| Global Echo (All Ch) | echoes everything the FoxWizard sends, not just this route |
 | Echo Latching | on (default): a trigger press turns Echo off and on, or latches a division. Off: Echo sounds only while a square is held. |
 | Echo After Route | on (default): echoes what the route sends. Off: echoes the notes coming in, so the repeats go through the route too (arped, scaled). |
 | Repeats | 1-32, each a step quieter than the last |
@@ -256,7 +256,7 @@ Pressing a division square repeats that length of what was just played, over and
 
 | Setting | What it does |
 |---|---|
-| Global Stutter | stutters everything the FoxWizard sends, not just this route |
+| Global Stutter (All Ch) | stutters everything the FoxWizard sends, not just this route |
 | Stutter Latching | off (default): stutters while a square is held. On: a press starts it, the same press again stops it. |
 | Stutter After Route | on (default): stutters what the route sends. Off: stutters the notes coming in, so the repeats go through the route too. |
 | Runout Bars | Off (default), or stop by itself after 2, 4, 8 or 16 bars |
@@ -304,7 +304,7 @@ Turn Launchpad on for the route a Novation Launchpad (in Default/Programmer mode
 |---|---|
 | Octave | 0, -1 or -2 |
 | Break Off a Quad | one 4x4 block of pads plays as if it were a separate controller. Quadrant picks the block, Quadrant Channel is the channel it plays on, and Quadrant Start Note is its first note. Defaults: Upper Right, channel 10, note 36. |
-| Top 1-8, Side 1-8 | each button runs an action, with an optional light color (a raw Launchpad velocity, 0 for the usual channel color). Reset to Defaults restores the factory set: Top 1 Live Ch Down, Top 2 Live Ch Up, Top 3-8 Stutter Length from 4 bars down to 1/8 bar, Side 1 Layer Undo, Side 2 Layer Redo, Side 3 Double, Side 4 Half, Side 5 LP Quad, Side 6 Note Delete, Side 7 Play/Arm/Rec, Side 8 Stop/Clear/Undo. |
+| Top 1-8, Side 1-8 | each button runs an action, with an optional light color (a raw Launchpad velocity, 0 for the usual channel color). Reset to Defaults restores the factory set: Top 1 Live Ch Down, Top 2 Live Ch Up, Top 3-8 Stutter Length from 1 bar down to 1/32 bar, Side 1 Layer Undo, Side 2 Layer Redo, Side 3 Double, Side 4 Half, Side 5 LP Quad, Side 6 Note Delete, Side 7 Play/Arm/Rec, Side 8 Stop/Clear/Undo. |
 
 Each button lights to show what its action is doing, in a color from a fixed set, or the button's own color if you set one:
 
@@ -322,7 +322,7 @@ Each button lights to show what its action is doing, in a color from a fixed set
 | Looper: Double, Half | blinks the loop's length in bars when pressed. Then the one it's moved toward is lit, green after one step from where the loop started, yellow after two, red after three or more, and neither at the start. A loop starts from its own take. Before there's a loop they start from the Length setting. Clearing the loop goes back to the start. |
 | Note Delete, and any button | held |
 | Live Ch, Octave Up/Down | that channel or octave is on |
-| Ch Mute, Ch Solo | the channel is muted (red) or soloed (amber) |
+| Ch Mute, Ch Solo | the channel is muted (red) or soloed (green). While a channel is soloed, the other Ch Solo buttons are yellow |
 | Live Ch Up/Down | lit the way the channel has moved from the route's own: green after one step, yellow after two, orange after three, red after four or more. Up counts channels 1 to 8. From channel 9 the Down button counts the way back, 16 is one step, and neither is lit at the route's own channels |
 | LP Quad, Note Toggle, CC Toggle | on |
 

@@ -130,7 +130,7 @@ constexpr uint8_t PROTOCOL_VERSION = 14; // 2: 45-byte routes with port masks, G
 // Both go out as single bytes in the identity reply, a SysEx data byte, so neither may pass 127. 1.128 did: the byte went out as 0x80, a Note Off
 // status that cut the reply in two, and Patchling called the unit old firmware. The major number moved to 2 for that reason.
 constexpr uint8_t FW_VERSION_MAJOR = 2;
-constexpr uint8_t FW_VERSION_MINOR = 32;
+constexpr uint8_t FW_VERSION_MINOR = 38;
 static_assert(FW_VERSION_MAJOR <= 127 && FW_VERSION_MINOR <= 127, "a firmware version number goes out as a 7-bit SysEx data byte, 127 at most");
 constexpr uint8_t FW_CHUNK_BYTES = 128;          // firmware bytes per FW_DATA message, 147 once packed
 constexpr uint32_t FW_REBOOT_DELAY_MS = 300;     // lets the FW_END ACK reach the host before rebooting
@@ -384,6 +384,7 @@ ActivityLed ledUsb = {PIN_LED_USB, LED_USB_MAX, LED_USB_MAX};
 ActivityLed ledIn = {PIN_LED_IN, LED_IN_MAX, LED_IN_MAX};
 
 NOFACE_PSRAM(PendingMsg[PORT_COUNT][MAX_PENDING], pending); // one dedup table per output port
+void flushPending();
 uint8_t pendingCount[PORT_COUNT] = {0};
 
 SysexState dinSysex;
@@ -1560,9 +1561,9 @@ uint8_t *featureBlockData(uint8_t type, uint8_t &size) {
 // defaultLpActions() is the same list, so Reset to Defaults there matches a factory reset here.
 const MapAction LP_DEFAULT_ACTIONS[LAUNCHPAD_BUTTONS] = {
   {ACT_LIVE_CHANNEL_STEP, 0, 0, 0}, {ACT_LIVE_CHANNEL_STEP, 1, 0, 0}, // Live Ch Down, Up
-  {ACT_STUTTER_LENGTH, 5, 0, 0}, {ACT_STUTTER_LENGTH, 4, 0, 0},         // Stutter 4 bars, 2 bars
   {ACT_STUTTER_LENGTH, 3, 0, 0}, {ACT_STUTTER_LENGTH, 2, 0, 0},         // Stutter 1 bar, 1/2 bar
   {ACT_STUTTER_LENGTH, 1, 0, 0}, {ACT_STUTTER_LENGTH, 0, 0, 0},         // Stutter 1/4 bar, 1/8 bar
+  {ACT_STUTTER_LENGTH, 6, 0, 0}, {ACT_STUTTER_LENGTH, 7, 0, 0},         // Stutter 1/16 bar, 1/32 bar (2.38)
   {ACT_LOOPER, LOOP_ACT_UN_OVERDUB, 0, 0}, {ACT_LOOPER, LOOP_ACT_RE_OVERDUB, 0, 0}, // Layer Undo, Layer Redo
   {ACT_LOOPER, LOOP_ACT_DOUBLE, 0, 0}, {ACT_LOOPER, LOOP_ACT_HALF, 0, 0},           // Double, Half
   {ACT_QUAD_TOGGLE, 0, 0, 0}, {ACT_LOOPER, LOOP_ACT_NOTE_DELETE, 0, 0},             // LP Quad, Looper Note Delete
@@ -2478,10 +2479,8 @@ void upsertPending(PendingMsg *table, uint8_t &count, const PendingMsg &msg) {
       return;
     }
   }
-  if (count < MAX_PENDING) {
-    table[count++] = msg;
-  }
-  // else: pathological fan-out beyond MAX_PENDING distinct destinations for one event — dropped.
+  if (count >= MAX_PENDING) flushPending(); // full: what's waiting goes out now, so nothing is dropped. A loop's top with pressure from many pads filled it and lost Note Offs (2.36)
+  table[count++] = msg;
 }
 
 bool routeMatches(const RouteData &r, uint8_t inputDevice, uint8_t channel, MsgKind kind, uint8_t number) {
@@ -3282,6 +3281,10 @@ bool looperMapHeld = false; // a mapped Looper Button action held down, holds li
 struct LoopSounding { uint16_t tag; uint8_t channel; uint8_t note; uint8_t count; uint8_t carry; };
 LoopSounding loopSounding[96];
 uint8_t loopSoundingCount = 0;
+// Where the loop's playback left pitch bend off center or channel pressure above 0: it goes back when the loop lets go of its notes (2.34).
+struct LoopBent { uint16_t tag; uint8_t channel; uint8_t statusHi; };
+LoopBent loopBent[32];
+uint8_t loopBentCount = 0;
 
 enum : uint8_t { LS_CLEARED = 0, LS_ARMED, LS_RECORDING, LS_PLAYING, LS_STOPPED };
 
@@ -3592,6 +3595,13 @@ void looperSendCc(uint16_t tag, uint8_t channel, uint8_t number, uint8_t value) 
 // Pitch bend and pressure, replayed where they were recorded: in through the routes (the arp that takes its velocity from the
 // pressure included, 1.87), or out of the ports they went to (2.25).
 void looperSendAnalog(uint16_t tag, uint8_t statusHi, uint8_t channel, uint8_t data1, uint8_t data2) {
+  if (statusHi == 0xE0 || statusHi == 0xD0) {
+    uint8_t k = 0;
+    while (k < loopBentCount && !(loopBent[k].tag == tag && loopBent[k].channel == channel && loopBent[k].statusHi == statusHi)) ++k;
+    const bool atRest = statusHi == 0xE0 ? (data1 == 0 && data2 == 0x40) : data1 == 0;
+    if (atRest && k < loopBentCount) loopBent[k] = loopBent[--loopBentCount];
+    else if (!atRest && k == loopBentCount && loopBentCount < 32) loopBent[loopBentCount++] = {tag, channel, statusHi};
+  }
   looperEmitting = true;
   const uint8_t len = statusHi == 0xD0 ? 2 : 3;
   if (loopTagsAreInputs) {
@@ -3673,6 +3683,13 @@ void looperRelease(void *, uint8_t) {
     looperSend(s.tag, false, s.channel, s.note, 0);
   }
   loopSoundingCount = kept;
+  if (!atTop) { // stopped, undone, redone or cleared: the bend the loop left goes back to center and its pressure to 0, like its notes. Across the top they carry on
+    while (loopBentCount) {
+      const LoopBent b = loopBent[--loopBentCount];
+      if (b.statusHi == 0xE0) looperSendAnalog(b.tag, 0xE0, b.channel, 0x00, 0x40);
+      else looperSendAnalog(b.tag, 0xD0, b.channel, 0, 0);
+    }
+  }
   flushPending();
 }
 
@@ -3839,10 +3856,17 @@ uint8_t lpStatus(uint8_t b) {
     case ACT_QUAD_TOGGLE: on = route != 0xFFFF && (routes[route].launchpadQuad & 0x01) && !quadToggleOff[route]; break;
     case ACT_NOTE_TOGGLE: case ACT_CC_TOGGLE: on = lpToggle[b]; break;
     case ACT_PRESET: on = act.a >= 2 && act.a - 2 == presetActive; break; // a slot's button lights while it is the live one
-    case ACT_CH_MUTE: case ACT_CH_SOLO:
-      on = chModeOn(act.type == ACT_CH_SOLO, chScope(route != 0xFFFF ? routeOutputsNow(routes[route]) : 0, act.b & 1), act.a & 15);
-      color = act.type == ACT_CH_SOLO ? LP_AMBER : LP_RED;
+    case ACT_CH_MUTE: { // a muted channel's pad is red
+      on = chModeOn(false, chScope(route != 0xFFFF ? routeOutputsNow(routes[route]) : 0, act.b & 1), act.a & 15);
+      color = LP_RED;
       break;
+    }
+    case ACT_CH_SOLO: { // the soloed channel's pad is green, and while anything is soloed there, every other Solo pad is yellow
+      const uint16_t scope = chScope(route != 0xFFFF ? routeOutputsNow(routes[route]) : 0, act.b & 1);
+      if (chModeOn(true, scope, act.a & 15)) { on = true; color = LP_GREEN; break; }
+      for (uint8_t p = 0; p < PORT_COUNT; ++p) if ((scope & (1u << p)) && chSoloed[p]) return LP_AMBER;
+      break;
+    }
     case ACT_LOOPER: {
       const uint8_t state = looperState();
       switch (act.a) {
@@ -6122,7 +6146,10 @@ void processIncomingEvent(uint8_t inputDevice, uint8_t statusHi, uint8_t channel
       }
     }
     const bool outerSwallowed = noteOffSwallowed; // an action that runs from inside can play loop notes
-    noteOffSwallowed = !isNoteOn && (looperEmitting ? owners != 0 : loopSoundingHas(channel, number));
+    // Your Note Off waits for the loop only when the loop plays back through the routes, where the route holds the note for you
+    // both. A loop recorded after the routes plays straight to the ports and never sends the route its own Note Off, so holding
+    // yours back left the route, and an arp, holding the note forever (2.37).
+    noteOffSwallowed = !isNoteOn && (looperEmitting ? owners != 0 : (loopTagsAreInputs && loopSoundingHas(channel, number)));
     edgeLaunchpadPort = lpPort;
     edgeSkipRoute = lpSkipRoute;
     if (!looperEmitting) heldDispUpdate(inputDevice, channel, number, isNoteOn, data2, lpPort != 0, lpSkipRoute);
