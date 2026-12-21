@@ -494,7 +494,9 @@ void replySoundData(uint8_t port, uint8_t ch) {
 }  // namespace
 
 void nofaceSysex(uint8_t port, uint8_t cmd, const uint8_t *p, uint8_t len) {
-  if (!SOUND_ON) return; // no answer, so Patchling shows no Sound row, as for any other unit
+  // Asleep: the Sound commands go unanswered, so Patchling shows no Sound row. The panel readout and the restart into download mode
+  // still answer, flash_noface.sh needs the restart.
+  if (!SOUND_ON && cmd != CMD_PANEL_GET && cmd != CMD_DOWNLOAD) return;
   switch (cmd) {
     case CMD_SOUND_GET:
       if (len < 1 || p[0] >= NOFACE_SOUND_CHANNELS) return;
