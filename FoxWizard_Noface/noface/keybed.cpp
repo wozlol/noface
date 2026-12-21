@@ -372,9 +372,10 @@ void serviceJoystick() {
   const int high = rawX > joyCenterX + dead ? (rawX - joyCenterX - dead) * 4095 / max(1, 4095 - joyCenterX - dead) : 0;
   const int low = rawX < joyCenterX - dead ? (joyCenterX - dead - rawX) * 4095 / max(1, joyCenterX - dead) : 0;
   // The stick's real reach counts as full (NOFACE_JOY_REACH), so mod, Exp and Vol reach their ends.
-  const int modRaw = constrain((NOFACE_JOY_X_INVERT ? low : high) * 1000 / NOFACE_JOY_REACH, 0, 4095);
+  const int modFull = constrain((NOFACE_JOY_X_INVERT ? low : high) * 1000 / NOFACE_JOY_REACH, 0, 4095);
+  const int modRaw = modFull > NOFACE_JOY_X_TRIM ? (modFull - NOFACE_JOY_X_TRIM) * 4095 / (4095 - NOFACE_JOY_X_TRIM) : 0;
   const int otherFull = constrain((NOFACE_JOY_X_INVERT ? high : low) * 1000 / NOFACE_JOY_REACH, 0, 4095);
-  const int otherRaw = otherFull > NOFACE_JOY_OTHER_TRIM ? (otherFull - NOFACE_JOY_OTHER_TRIM) * 4095 / (4095 - NOFACE_JOY_OTHER_TRIM) : 0;
+  const int otherRaw = otherFull > NOFACE_JOY_X_TRIM ? (otherFull - NOFACE_JOY_X_TRIM) * 4095 / (4095 - NOFACE_JOY_X_TRIM) : 0;
   const int mod = hold127(modRaw, lastModCc);
   static int lastOther = -1;
   lastOther = hold127(otherRaw, lastOther);

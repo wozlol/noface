@@ -51,9 +51,9 @@ constexpr int NOFACE_CEILING_POT_PIN = 11; // CC7 at the stick's center when Sti
 constexpr int NOFACE_JOY_Y_PIN = 13;    // pitch bend, down raises the pitch
 constexpr bool NOFACE_JOY_Y_INVERT = false;
 constexpr int NOFACE_JOY_DEAD = 240;     // the stick's rest, in ADC counts each way of center (of 4095)
-// The Exp and Vol side's first part does nothing, the rest is stretched so it still reaches its end, in 4095ths of that side.
-// Seen on hardware: back from that side the stick rested 290 counts off center, 50 past the dead zone, and sent 122.
-constexpr int NOFACE_JOY_OTHER_TRIM = 400;
+// Each side of the mod and Exp or Vol axis: its first part does nothing, the rest is stretched so it still reaches its end, in
+// 4095ths of that side. Seen on hardware: back from the Vol side the stick rested 50 counts past the dead zone and sent 122.
+constexpr int NOFACE_JOY_X_TRIM = 400;
 // How far the stick really reaches, as a share of the way from the dead zone to the ADC's end, in thousandths. Seen on hardware:
 // pitch bend topped out at 4800 of 8191 (586), mod at 80 of 127 (630). The lowest is the cutoff, so every side reaches full,
 // and the stick past it stays at full.
