@@ -19,7 +19,7 @@
 volatile uint32_t nofaceLastUseMs = 0;
 volatile bool nofaceSleepNow = false;
 NofacePanel nofacePanel = {0, SPARE_LOOPER, SHIFT_OFF, 0xFF, 0, 0, false, STICK_CC11, 0, 0, 0, 0, -1, 0,
-                            0, 0, 0, 0, false, false, 0, 0, 120, 0, -2, false, NOFACE_KEY_CHANNEL, 0, 0, 0, false, 0, 127, 0, 0, 0xFF, false, 0, {0}, false, false}; // in field order
+                            0, 0, 0, 0, false, false, 0, 0, 120, 120, 0, -2, false, NOFACE_KEY_CHANNEL, 0, 0, 0, false, 0, 127, 0, 0, 0xFF, false, 0, {0}, false, false}; // in field order
 
 namespace {
 
@@ -655,9 +655,10 @@ void nofaceBluetoothPaired(const char *name) {
   panelChanged();
 }
 
-void nofaceMainStatus(uint16_t bpm, uint8_t buttonAction) {
-  if (bpm == nofacePanel.bpm && buttonAction == nofacePanel.fwAction) return;
+void nofaceMainStatus(uint16_t bpm, uint16_t bpmNow, uint8_t buttonAction) {
+  if (bpm == nofacePanel.bpm && bpmNow == nofacePanel.bpmNow && buttonAction == nofacePanel.fwAction) return;
   nofacePanel.bpm = bpm;
+  nofacePanel.bpmNow = bpmNow;
   nofacePanel.fwAction = buttonAction;
   panelChanged();
 }

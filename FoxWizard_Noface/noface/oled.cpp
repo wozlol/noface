@@ -85,7 +85,8 @@ void lastName(char *out, size_t n) {
   else snprintf(out, n, "%s", h.name);
 }
 
-// Shift off: the looper and its bars, the octave, the Spare job and the battery, then the last button for 2 s.
+// Shift off: the looper and its bars, the tempo, the channel, the octave, the Spare job and the battery or USB, then the last
+// button for 2 s.
 // Shift on: Shift and the Guide page, with the last Shift + key over the Guide for 2 s.
 // Draws text, and after the word Sustain a dot that is filled while the pedal is down, live.
 void drawText(int x, int y, const char *text) {
@@ -113,18 +114,21 @@ void draw() {
     drawLoopSymbol();
     oled.setFont(u8g2_font_6x10_tf);
     const uint8_t bars = nofacePanel.loopBars;
+    // Fixed places, a space apart at the widest: 16Br ends at 37, the tempo is centered on 52, Ch16 on 80, Oct+2 starts at 98.
     if (bars == 0) snprintf(line, sizeof(line), "Free");
-    else snprintf(line, sizeof(line), bars == 1 ? "%u Bar" : "%u Bars", bars);
+    else snprintf(line, sizeof(line), "%uBr", bars); // Br as on ARPnMIDI
     oled.drawStr(13, 8, line);
-    snprintf(line, sizeof(line), "Oct %+d", (int)nofacePanel.octave);
+    snprintf(line, sizeof(line), "%u", (unsigned)nofacePanel.bpmNow);
+    oled.drawStr(52 - oled.getStrWidth(line) / 2, 8, line);
+    snprintf(line, sizeof(line), "Ch%d", nofaceKeyCh() + 1); // the keys' own channel
+    oled.drawStr(80 - oled.getStrWidth(line) / 2, 8, line);
+    snprintf(line, sizeof(line), "Oct%+d", (int)nofacePanel.octave);
     oled.drawStr(128 - oled.getStrWidth(line), 8, line);
-    snprintf(line, sizeof(line), "Ch%d", nofaceKeyCh() + 1); // the keys' own channel, between Bars ("16 Bars" ends at 55) and Oct (from 92)
-    oled.drawStr(74 - oled.getStrWidth(line) / 2, 8, line);
     snprintf(line, sizeof(line), "BtnB: %s", NOFACE_SPARE_NAMES[nofacePanel.spare % SPARE_COUNT]);
     oled.drawStr(0, 18, line);
     int mv, pct;
     if (nofaceBattery(mv, pct)) snprintf(line, sizeof(line), "%d%%", pct);
-    else snprintf(line, sizeof(line), "Bat --");
+    else snprintf(line, sizeof(line), "USB"); // no battery seen, so it runs on USB power
     oled.drawStr(128 - oled.getStrWidth(line), 18, line);
     int leftW = 0; // how far the bottom left text reaches, woz.lol shows to its right when there is room
     if (name[0]) { drawText(0, 28, name); leftW = oled.getStrWidth(name) + 10; }
@@ -161,6 +165,7 @@ void draw() {
       oled.setFont(u8g2_font_5x7_tf);
       const uint8_t page = nofacePanel.guidePage % 3;
       for (int i = 0; i < 3; i++) oled.drawStr(0, 16 + 7 * i, NOFACE_GUIDE[page][i]);
+      if (page == 0) oled.drawStr(128 - oled.getStrWidth("Build " NOFACE_BUILD), 30, "Build " NOFACE_BUILD); // room after BT
     }
   }
   oled.sendBuffer();

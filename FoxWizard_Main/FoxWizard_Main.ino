@@ -134,7 +134,11 @@ constexpr uint8_t FW_VERSION_MINOR = 38;
 static_assert(FW_VERSION_MAJOR <= 127 && FW_VERSION_MINOR <= 127, "a firmware version number goes out as a 7-bit SysEx data byte, 127 at most");
 constexpr uint8_t FW_CHUNK_BYTES = 128;          // firmware bytes per FW_DATA message, 147 once packed
 constexpr uint32_t FW_REBOOT_DELAY_MS = 300;     // lets the FW_END ACK reach the host before rebooting
+#ifdef FW_NOFACE
+const char DEVICE_NAME[] = "Noface build " NOFACE_BUILD; // long name sent in the SysEx IDENTITY_REPLY, with the keyboard's own build
+#else
 const char DEVICE_NAME[] = "FoxWizard Mini MIDI Multitool"; // long name sent in the SysEx IDENTITY_REPLY
+#endif
 #ifdef FW_NOFACE
 const char USB_DESCRIPTOR_NAME[] = "Noface"; // the keyboard shows by its own name, Patchling accepts it
 #else
@@ -8711,7 +8715,7 @@ void loop() {
 #ifdef FW_NOFACE
   nofaceServiceHotkeys();
   nofaceLooperStatus(looperState(), looper.overdubbing(), looper.paused(), nofaceLoopBars());
-  nofaceMainStatus(globalSettings.bpm ? globalSettings.bpm : 120, globalSettings.buttonAction);
+  nofaceMainStatus(globalSettings.bpm ? globalSettings.bpm : 120, (uint16_t)(clockEngine.bpm() + 0.5f), globalSettings.buttonAction);
   nofaceBluetoothStatus((s3Flags & 2) != 0, (s3Flags & 1) != 0);
 #endif
   servicePresets(); // after every input of this pass, before anything that reads the routes

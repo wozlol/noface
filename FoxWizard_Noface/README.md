@@ -9,7 +9,7 @@ The FoxWizard router, Bluetooth side and a 4 channel sound engine on one ESP32-S
 | Main brain (`FoxWizard_Main.ino`, RP2040) | the same sketch, built for ESP32-S3 with `FW_NOFACE`, on core 1 |
 | Bluetooth side (`FoxWizard_Bluetooth.ino`) | the same sketch in `namespace bt`, its own task on core 0 |
 | Link to the Bluetooth side | in-memory rings (`noface/noface_pipe.h`) |
-| USB Host side | `noface/sound.cpp`: reports Sound 1 to Sound 4 on USB Host 1-4 and plays them with AMY |
+| USB Host side | `noface/sound.cpp`: reports Sound 1 to Sound 4 on USB Host 1-4 and plays them with AMY. With `NOFACE_DAC` 0 (no DAC fitted) it sleeps: AMY never starts, USB Host 1-4 show nothing plugged in, sound SysEx gets no answer |
 | TRS/DIN In | the keybed, channel 1, notes C2 to C5 |
 | TRS/DIN Out | DIN MIDI OUT on RX (GPIO 44) |
 | USB Device | the USB port while USB Port is Device |
@@ -37,7 +37,7 @@ The FoxWizard router, Bluetooth side and a 4 channel sound engine on one ESP32-S
 | keybed | 1 | 2 | scan, about 0.45 ms, then sleeps 1 ms |
 | oled | 0 | 1 | redraws on a change, saves the Spare button's job |
 | bt | 0 | 5 | Bluetooth side `setup()` and `loop()` |
-| sound | 0 | 4 | link to the main brain, AMY render, I2S write, sample loads |
+| sound | 0 | 4 | link to the main brain, AMY render, I2S write, sample loads. Asleep: the link only, every 5 ms |
 
 ## Memory
 

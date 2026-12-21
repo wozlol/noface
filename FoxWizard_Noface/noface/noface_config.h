@@ -64,8 +64,13 @@ constexpr int NOFACE_VEL_POT_PIN = 10;  // all the way down leaves velocity alon
 // carry the chip's power-on text to the synth as junk bytes ------------------------------------------------------------------
 constexpr int NOFACE_DIN_TX_PIN = 44;
 
-// ---- PCM5102A I2S DAC, SCK tied to GND on the module. Off until fitted: the pins stay untouched and the sound engine runs silent.
+// ---- PCM5102A I2S DAC, SCK tied to GND on the module. Off until fitted: the pins stay untouched and the sound engine sleeps.
+// A PCM5102A never answers the chip, so it cannot be found by itself: set this to 1 when one is wired.
 // LRCK goes on 48 again (11 is the CC7 ceiling pot).
+// ---- The keyboard's own build number, apart from FoxWizard's version: one more for every build that goes on the keyboard. It
+// ends the long name the unit gives Patchling, and shows at the bottom right of the first Shift Guide page.
+#define NOFACE_BUILD "2"
+
 #ifndef NOFACE_DAC
 #define NOFACE_DAC 0
 #endif --------------------------------------------------------------------------

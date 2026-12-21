@@ -14,6 +14,7 @@
 #include "esp_random.h"
 
 #include "noface.h"
+#include "noface_config.h"
 #include "noface_pipe.h"
 
 // EEPROM: the ESP32 core has the same buffer under another name.

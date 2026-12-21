@@ -40,7 +40,7 @@ enum : uint8_t {
 bool nofaceHotkeyPop(uint8_t &type, uint8_t &a, bool &down); // main loop: the next Shift + key action, false when none
 void nofaceLedWrite(uint8_t pin, uint8_t level);                 // the main brain's analogWrite to a light, shown on the screen
 void nofaceLooperStatus(uint8_t state, bool overdub, bool paused, uint8_t bars); // main loop, every pass. bars 0 is Free
-void nofaceMainStatus(uint16_t bpm, uint8_t buttonAction);       // main loop, every pass
+void nofaceMainStatus(uint16_t bpm, uint16_t bpmNow, uint8_t buttonAction); // main loop, every pass: the BPM setting, the running tempo
 void nofaceBluetoothStatus(bool pairing, bool deviceConnected);   // main loop, every pass: adding devices, a phone or computer connected
 extern volatile uint32_t nofaceLastUseMs;                        // the last key or button, for the battery sleep
 extern volatile bool nofaceSleepNow;                             // the screen task asks the keybed task to sleep the chip
@@ -66,6 +66,7 @@ struct NofacePanel {
   volatile uint8_t loopBars;    // the loop's length, or the next take's with no loop. 0 Free
   volatile uint8_t stickWhat;   // STICK_SHOW_*, what the stick sent last
   volatile uint16_t bpm;
+  volatile uint16_t bpmNow; // the running tempo, Tap and an outside clock included, as Patchling's clock line shows it
   volatile uint8_t fwAction;    // the main brain's Button Action, BTN_*
   volatile int8_t liveChannel;  // as nofaceShowLiveChannel gives it
   volatile bool sustainOn;      // the Spare button's Sustain Toggle is down

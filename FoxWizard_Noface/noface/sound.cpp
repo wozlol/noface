@@ -295,8 +295,13 @@ LinkFrameReader linkReader;
 LinkMessageReader linkMessage;
 fw::ump::UmpToUsbMidi linkDown[LINK_PORT_COUNT];
 uint8_t reservedSlots = 0;
-uint32_t lastMapMs = 0, lastFlowMs = 0, lastNamesMs = 0;
-constexpr uint8_t SOUND_SLOTS_MASK = 0x0F; // USB Host 1-4, bits 0-3 in the slot masks
+uint32_t lastMapMs = 0, lastFlowMs = 0, lastNameMs = 0;
+uint8_t nextName = 0;
+// With no DAC fitted the sound engine sleeps: AMY never starts, nothing renders, and USB Host 1-4 show nothing plugged in.
+// The link to the main brain still runs, so Patchling keeps seeing the USB Host side.
+constexpr bool SOUND_ON = NOFACE_DAC;
+constexpr uint8_t SOUND_SLOTS_MASK = SOUND_ON ? 0x0F : 0; // USB Host 1-4, bits 0-3 in the slot masks
+constexpr uint32_t NAME_EVERY_MS = 1250; // one Sound name at a time, so all four take 5 s and never arrive as one burst
 
 bool sendControl(uint8_t type, uint8_t d1, uint8_t d2, uint8_t d3) {
   NofacePipe &p = noface_host_pipe_far();
@@ -321,16 +326,18 @@ void serviceHostOut() {
     sendControl(CONTROL_HOST_HUB, 4, 1, 0); // one 4-jack hub, so Patchling shows USB Host 1-4
     sendControl(CONTROL_SLOT_RESERVE, (uint8_t)(reservedSlots & ~SOUND_SLOTS_MASK & 0x7F), 0, 0);
   }
-  if (lastNamesMs == 0 || now - lastNamesMs >= 5000) {
-    lastNamesMs = now ? now : 1;
-    for (uint8_t s = 0; s < NOFACE_SOUND_CHANNELS; ++s) {
-      char name[NAME_CHARS + 1] = {0};
-      snprintf(name, sizeof(name), "Sound %u", s + 1);
-      for (uint8_t chunk = 0; chunk < NAME_CHUNKS; ++chunk) {
-        uint8_t chars[2];
-        nameChunk(name, chunk, chars);
-        sendControl(CONTROL_DEVICE_NAME, (uint8_t)((chunk << 4) | (s + 1)), chars[0], chars[1]);
-      }
+  // The names never change, so they go last: only when nothing else waits in the link, never ahead of anything.
+  const bool linkEmpty = noface_host_pipe_far().availableForWrite() >= (int)NOFACE_PIPE_BYTES - 1;
+  if (SOUND_ON && linkEmpty && (lastNameMs == 0 || now - lastNameMs >= NAME_EVERY_MS)) {
+    lastNameMs = now ? now : 1;
+    const uint8_t s = nextName;
+    nextName = (uint8_t)((nextName + 1) % NOFACE_SOUND_CHANNELS);
+    char name[NAME_CHARS + 1] = {0};
+    snprintf(name, sizeof(name), "Sound %u", s + 1);
+    for (uint8_t chunk = 0; chunk < NAME_CHUNKS; ++chunk) {
+      uint8_t chars[2];
+      nameChunk(name, chunk, chars);
+      sendControl(CONTROL_DEVICE_NAME, (uint8_t)((chunk << 4) | (s + 1)), chars[0], chars[1]);
     }
   }
 }
@@ -366,12 +373,21 @@ void serviceHostIn() {
     }
     uint32_t words[4];
     const uint8_t n = linkMessage.feed(word, first, words);
-    if (n) portMessage(port, words, n);
+    if (n && SOUND_ON) portMessage(port, words, n); // asleep: read and let go, so the main brain's queue never fills
   }
 }
 
 // ---- The task ---------------------------------------------------------------------------------------------------------------
 void soundTask(void *) {
+  if (!SOUND_ON) {
+    for (;;) {
+      serviceHostIn();
+      serviceHostOut();
+      pendingApply.exchange(0);
+      pendingReload.exchange(0);
+      vTaskDelay(pdMS_TO_TICKS(5));
+    }
+  }
   amy_config_t c = amy_default_config();
   c.features.default_synths = 0;
   c.features.startup_bleep = 0;
@@ -478,6 +494,7 @@ void replySoundData(uint8_t port, uint8_t ch) {
 }  // namespace
 
 void nofaceSysex(uint8_t port, uint8_t cmd, const uint8_t *p, uint8_t len) {
+  if (!SOUND_ON) return; // no answer, so Patchling shows no Sound row, as for any other unit
   switch (cmd) {
     case CMD_SOUND_GET:
       if (len < 1 || p[0] >= NOFACE_SOUND_CHANNELS) return;
