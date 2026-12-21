@@ -14,6 +14,6 @@ By hand: the main firmware steps are in MANUAL.md under Firmware Update. The USB
 
 Noface aka Reface Jr
 
-noface-firmware-2.38-full.bin      TEST BUILD. The whole keyboard: FoxWizard 2.38, its Bluetooth side and the sound engine on one ESP32-S3. It shows as Noface over USB and Bluetooth. Source: FoxWizard_Noface, branch noface, commit 6de3bbe. Keys, screen, stick, knobs, Bluetooth MIDI as a device and the looper stuck note test are tested on hardware. Pairing on the screen, the battery sleep and wake, and the Drum and Arp On/Off keys are not yet.
+noface-firmware-2.38-build2-full.bin   TEST BUILD. Noface build 2, the whole keyboard: FoxWizard 2.38, its Bluetooth side and the sound engine on one ESP32-S3. It shows as Noface over USB and Bluetooth. The sound engine sleeps until a DAC is fitted. Source: FoxWizard_Noface, branch noface, commit 7d09d0d. Keys, screen, stick, knobs, Bluetooth MIDI as a device and the looper stuck note test were tested on hardware with build 1. Build 2 is not yet on hardware.
 
 To flash it: hold BOOT on the ESP32-S3 board and plug its USB port into a computer, then let go. In Chrome or Edge open https://espressif.github.io/esptool-js/, click Connect and pick the port, set the flash address to 0x0, choose this file and click Program. Unplug it and plug it in again when it is done. From source, FoxWizard_Noface/build_noface.sh then flash_noface.sh does the same with no buttons.
