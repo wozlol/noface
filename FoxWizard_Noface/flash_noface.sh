@@ -39,11 +39,15 @@ if [ -z "$P" ]; then
 fi
 
 step "Flashing on $P (about 30 s)"
+set +e # the write's own result is checked below
 "$ESPTOOL" --chip esp32s3 --port "$P" --baud 921600 --before no_reset --after watchdog_reset write_flash \
   0x0 "$OUT/FoxWizard_Noface.ino.bootloader.bin" \
   0x8000 "$OUT/FoxWizard_Noface.ino.partitions.bin" \
   0xe000 "$CORE/tools/partitions/boot_app0.bin" \
-  0x10000 "$OUT/FoxWizard_Noface.ino.bin" 2>&1 | grep -E "Wrote|Hash|rror|ailed" || true
+  0x10000 "$OUT/FoxWizard_Noface.ino.bin" 2>&1 | grep -E "Wrote|Hash|rror|ailed"
+RC=${PIPESTATUS[0]}
+set -e
+[ "$RC" -eq 0 ] || { echo "The write did not finish cleanly: unplug the USB cable, plug it in again and run this again"; exit 1; }
 
 step "Waiting for the keyboard to start"
 for i in $(seq 1 15); do
