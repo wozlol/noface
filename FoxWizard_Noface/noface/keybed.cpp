@@ -207,6 +207,7 @@ void noteOn(int bk, int position, int velocity) {
   const uint8_t m[3] = {(uint8_t)(0x90 | ch), (uint8_t)note, (uint8_t)velocity};
   sendBytes(m, 3);
   nofacePanel.lastNote = (uint8_t)note; // after the note is out, the screen is second
+  nofacePanel.noteAtMs = millis();
   panelChanged();
 }
 
@@ -317,7 +318,7 @@ void serviceKeyChannel() {
   if (nofacePanel.sustainOn) sendSustain(true);
 }
 
-// What a stick or knob sends, on the screen while it moves and 2 s after, with a bar along the bottom row for how far across it
+// What a stick or knob sends, on the screen until a note is played after it, with a bar along the bottom row for how far across it
 // is. A stick back at rest clears it at once. Not at power on, when every value goes out once, nor on a Key Ch resend.
 bool stickPrimed = false;
 void showAnalog(uint8_t what, int value, uint16_t permille) {
@@ -333,6 +334,7 @@ void showRest(uint8_t what) {
   if (!stickPrimed || stickResend) return;
   if (nofacePanel.lastKey != NOFACE_SHOW_STICK || nofacePanel.stickWhat != what) return;
   nofacePanel.lastKey = 0xFF;
+  nofacePanel.lineClearedAtMs = millis();
   panelChanged();
 }
 
@@ -644,6 +646,7 @@ void nofaceBluetoothStatus(bool pairing, bool deviceConnected) {
   deviceWas = deviceConnected;
   if (pairing == nofacePanel.pairing) return;
   if (!pairing) pairingEndedMs = millis() | 1;
+  else nofacePanel.lineClearedAtMs = millis();
   nofacePanel.pairing = pairing;
   panelChanged();
 }

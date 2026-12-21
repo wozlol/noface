@@ -19,8 +19,8 @@ namespace {
 
 U8G2_SSD1306_128X32_UNIVISION_F_HW_I2C oled(U8G2_R0, U8X8_PIN_NONE, NOFACE_OLED_SCL_PIN, NOFACE_OLED_SDA_PIN);
 
-constexpr uint32_t LAST_SHOWN_MS = 2000; // how long a Shift + key's name stays up
-constexpr uint32_t PAIRED_SHOWN_MS = 5000; // how long the name of a device that just paired stays up
+constexpr uint32_t LAST_SHOWN_MS = 2000; // how long a button or key's name keeps the bottom line from a note, and covers the Guide
+constexpr uint32_t PAIRED_SHOWN_MS = 5000; // how long the name of a device that just paired keeps the bottom line from a note
 
 
 // The looper as tape machines show it, top left: a filled circle recording or overdubbing, a triangle playing, an open circle armed,
@@ -33,11 +33,11 @@ void drawLoopSymbol() {
   else if (st == 3 || st == 4) oled.drawBox(0, 0, 9, 9);
 }
 
-// The name of the last button or Shift + key, for 2 s after it is pressed. Empty when there is none.
+// The name of the last button or Shift + key. Empty when there is none.
 void lastName(char *out, size_t n) {
   const uint8_t k = nofacePanel.lastKey;
   out[0] = 0;
-  if (k == 0xFF || millis() - nofacePanel.lastAtMs >= LAST_SHOWN_MS) return;
+  if (k == 0xFF) return;
   if (k == NOFACE_SHOW_FW) {
     // The Button Action as Patchling names it
     static const char *const ACTIONS[13] = {"Panic", "Pitch Up", "Pitch Down", "Mod", "CC Momentary", "CC Toggle", "Octave Up",
@@ -88,7 +88,7 @@ void lastName(char *out, size_t n) {
 }
 
 // Shift off: the looper and its bars, the tempo, the channel, the octave, the Spare job and the battery or USB, then the last
-// button for 2 s.
+// button or a paired device until a note is played after it, or the last note.
 // Shift on: Shift and the Guide page, with the last Shift + key over the Guide for 2 s.
 // Draws text, and after the word Sustain a dot that is filled while the pedal is down, live.
 void drawText(int x, int y, const char *text) {
@@ -132,15 +132,33 @@ void draw() {
     if (nofaceBattery(mv, pct)) snprintf(line, sizeof(line), "%d%%", pct);
     else snprintf(line, sizeof(line), "USB"); // no battery seen, so it runs on USB power
     oled.drawStr(128 - oled.getStrWidth(line), 18, line);
+    // The bottom line: a button or key for 2 s, a device that just paired for 5 s, Pairing... while it runs. After that the
+    // newer of the button and the paired device stays until a note is played after it, a stick comes back to rest or pairing starts.
+    const uint32_t now = millis();
+    auto after = [](uint32_t a, uint32_t b) { return (int32_t)(a - b) > 0; };
+    uint8_t show = 0; // 1 the button or key, 2 Paired, 3 Pairing..., 4 the last note
+    if (name[0] && now - nofacePanel.lastAtMs < LAST_SHOWN_MS) show = 1;
+    else if (nofacePanel.pairedAtMs && now - nofacePanel.pairedAtMs < PAIRED_SHOWN_MS) show = 2;
+    else if (nofacePanel.pairing) show = 3;
+    else {
+      const uint32_t cleared = nofacePanel.lineClearedAtMs;
+      const bool note = nofacePanel.lastNote < 128;
+      const uint32_t since = note && after(nofacePanel.noteAtMs, cleared) ? nofacePanel.noteAtMs : cleared;
+      const bool nameOk = name[0] && after(nofacePanel.lastAtMs, since);
+      const bool pairedOk = nofacePanel.pairedAtMs && after(nofacePanel.pairedAtMs, since);
+      if (nameOk && !(pairedOk && after(nofacePanel.pairedAtMs, nofacePanel.lastAtMs))) show = 1;
+      else if (pairedOk) show = 2;
+      else if (note) show = 4;
+    }
     int leftW = 0; // how far the bottom left text reaches, woz.lol shows to its right when there is room
-    if (name[0]) { drawText(0, 28, name); leftW = oled.getStrWidth(name) + 10; }
-    else if (nofacePanel.pairedAtMs && millis() - nofacePanel.pairedAtMs < PAIRED_SHOWN_MS) {
+    if (show == 1) { drawText(0, 28, name); leftW = oled.getStrWidth(name) + 10; }
+    else if (show == 2) {
       snprintf(line, sizeof(line), "Paired: %s", nofacePanel.pairedName);
       oled.drawStr(0, 28, line);
       leftW = oled.getStrWidth(line);
     }
-    else if (nofacePanel.pairing) { oled.drawStr(0, 28, "Pairing..."); leftW = oled.getStrWidth("Pairing..."); }
-    else if (nofacePanel.lastNote < 128) { // the last note played, as C4 60 (60 is C4, so the lowest key is C2 36 at Oct 0)
+    else if (show == 3) { oled.drawStr(0, 28, "Pairing..."); leftW = oled.getStrWidth("Pairing..."); }
+    else if (show == 4) { // the last note played, as C4 60 (60 is C4, so the lowest key is C2 36 at Oct 0)
       static const char *const names[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
       const int n = nofacePanel.lastNote;
       snprintf(line, sizeof(line), "%s%d %d", names[n % 12], n / 12 - 1, n);
@@ -149,7 +167,7 @@ void draw() {
     }
     const int brandW = oled.getStrWidth("woz.lol");
     if (leftW + 6 <= 128 - brandW) oled.drawStr(128 - brandW, 28, "woz.lol");
-    if (name[0] && nofacePanel.lastKey == NOFACE_SHOW_STICK) {
+    if (show == 1 && nofacePanel.lastKey == NOFACE_SHOW_STICK) {
       oled.drawHLine(0, 31, (nofacePanel.analogBar * 128 + 500) / 1000);
       for (int x : {0, 32, 64, 96, 127}) oled.drawPixel(x, 30); // min, 1/4, mid, 3/4, max
     }
@@ -161,7 +179,7 @@ void draw() {
     oled.drawStr(128 - oled.getStrWidth(line), 7, line);
     if (nofacePanel.usbHolding) {
       oled.drawStr(0, 22, nofaceUsbIsDevice() ? "Hold For USB Host" : "Hold For USB Device");
-    } else if (name[0]) {
+    } else if (name[0] && millis() - nofacePanel.lastAtMs < LAST_SHOWN_MS) {
       oled.drawStr(0, 22, name);
     } else {
       oled.setFont(u8g2_font_5x7_tf);
@@ -212,9 +230,9 @@ void oledTask(void *) {
       }
     }
     const uint32_t changes = nofacePanel.changes;
-    // Redraw on a change, and once when a Shift + key's name times out.
+    // Redraw on a change, and once when a button or key's 2 s are up, so a note played in them shows.
     const bool nameDue = nameUp && now - nofacePanel.lastAtMs >= LAST_SHOWN_MS;
-    static uint32_t pairedShown = 0; // redraw once when a paired name times out
+    static uint32_t pairedShown = 0; // redraw once when a paired name's 5 s are up
     if (nofacePanel.pairedAtMs && now - nofacePanel.pairedAtMs >= PAIRED_SHOWN_MS && pairedShown != nofacePanel.pairedAtMs) {
       pairedShown = nofacePanel.pairedAtMs;
       nofacePanel.changes = nofacePanel.changes + 1;

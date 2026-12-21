@@ -82,11 +82,13 @@ struct NofacePanel {
   volatile uint8_t ccOnUnused;  // not used, kept so the field order stays
   volatile uint8_t lastNote;    // the last note the keys played, 0xFF none yet, bottom left of the screen
   volatile bool pairing;        // the Bluetooth side is adding devices: Pairing... on the screen
-  volatile uint32_t pairedAtMs; // when a device connected, its name shows for PAIRED_SHOWN_MS, 0 none
+  volatile uint32_t pairedAtMs; // when a device connected, its name shows until a note is played after it, 0 none
   char pairedName[17];          // that device's name
   volatile bool pedalDown;      // the last CC64 the keys sent was down, the dot after the word Sustain
   volatile bool drum;           // Shift + C#3: the keys send on channel 10, not saved
   volatile uint8_t preset;      // 1-16, the live preset
+  volatile uint32_t noteAtMs;   // when lastNote was played
+  volatile uint32_t lineClearedAtMs; // a stick back at rest or pairing starting: a button or paired name from before no longer shows
 };
 constexpr uint8_t NOFACE_SHOW_FW = 40, NOFACE_SHOW_SPARE = 41, NOFACE_SHOW_STICK = 42, NOFACE_SHOW_LIVE_CH = 43; // lastKey values past the 37 keys
 enum : uint8_t { STICK_SHOW_MOD = 0, STICK_SHOW_EXP, STICK_SHOW_VOL, STICK_SHOW_BEND, STICK_SHOW_VEL, STICK_SHOW_KNOB_CC,
