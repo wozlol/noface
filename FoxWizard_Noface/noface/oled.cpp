@@ -133,7 +133,7 @@ void draw() {
     else snprintf(line, sizeof(line), "USB"); // no battery seen, so it runs on USB power
     oled.drawStr(128 - oled.getStrWidth(line), 18, line);
     // The bottom line: a button or key for 2 s, a device that just paired for 5 s, Pairing... while it runs. After that the
-    // newer of the button and the paired device stays until a note is played after it, a stick comes back to rest or pairing starts.
+    // newer of the button and the paired device stays until a note is played after it or pairing starts.
     const uint32_t now = millis();
     auto after = [](uint32_t a, uint32_t b) { return (int32_t)(a - b) > 0; };
     uint8_t show = 0; // 1 the button or key, 2 Paired, 3 Pairing..., 4 the last note

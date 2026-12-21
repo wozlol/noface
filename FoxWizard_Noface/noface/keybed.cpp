@@ -319,7 +319,7 @@ void serviceKeyChannel() {
 }
 
 // What a stick or knob sends, on the screen until a note is played after it, with a bar along the bottom row for how far across it
-// is. A stick back at rest clears it at once. Not at power on, when every value goes out once, nor on a Key Ch resend.
+// is. A stick back at rest shows its rest value. Not at power on, when every value goes out once, nor on a Key Ch resend.
 bool stickPrimed = false;
 void showAnalog(uint8_t what, int value, uint16_t permille) {
   if (!stickPrimed || stickResend) return;
@@ -328,13 +328,6 @@ void showAnalog(uint8_t what, int value, uint16_t permille) {
   nofacePanel.analogBar = permille > 1000 ? 1000 : permille;
   nofacePanel.lastKey = NOFACE_SHOW_STICK;
   nofacePanel.lastAtMs = millis();
-  panelChanged();
-}
-void showRest(uint8_t what) {
-  if (!stickPrimed || stickResend) return;
-  if (nofacePanel.lastKey != NOFACE_SHOW_STICK || nofacePanel.stickWhat != what) return;
-  nofacePanel.lastKey = 0xFF;
-  nofacePanel.lineClearedAtMs = millis();
   panelChanged();
 }
 
@@ -386,6 +379,9 @@ void serviceJoystick() {
   static int lastOther = -1;
   lastOther = hold127(otherRaw, lastOther);
   const int expr = 127 - lastOther;
+  static int exprSeen = -1; // a CC7 change with the stick still at rest is the ceiling knob, which shows itself
+  const bool exprMoved = expr != exprSeen;
+  exprSeen = expr;
   int dy = y - joyCenterY;
   if (abs(dy) < dead) dy = 0;
   else dy += dy > 0 ? -dead : dead;
@@ -395,8 +391,7 @@ void serviceJoystick() {
   bend = constrain(bend, 0, 16383);
   if (mod != lastModCc) {
     lastModCc = mod;
-    if (mod == 0) showRest(STICK_SHOW_MOD);
-    else showAnalog(STICK_SHOW_MOD, mod, mod * 1000 / 127);
+    showAnalog(STICK_SHOW_MOD, mod, mod * 1000 / 127);
     const uint8_t m[3] = {(uint8_t)(0xB0 | nofaceKeyCh()), 1, (uint8_t)mod};
     sendBytes(m, 3);
   }
@@ -406,8 +401,7 @@ void serviceJoystick() {
     const int vol = expr * ceiling / 127;
     if (vol != lastVolCc) {
       lastVolCc = vol;
-      if (expr == 127) showRest(STICK_SHOW_VOL);
-      else showAnalog(STICK_SHOW_VOL, vol, vol * 1000 / 127);
+      if (exprMoved || expr != 127) showAnalog(STICK_SHOW_VOL, vol, vol * 1000 / 127);
       const uint8_t m[3] = {(uint8_t)(0xB0 | nofaceKeyCh()), 7, (uint8_t)vol};
       sendBytes(m, 3);
     }
@@ -415,8 +409,7 @@ void serviceJoystick() {
   } else {
     if (expr != lastExprCc) {
       lastExprCc = expr;
-      if (expr == 127) showRest(STICK_SHOW_EXP);
-      else showAnalog(STICK_SHOW_EXP, expr, expr * 1000 / 127);
+      showAnalog(STICK_SHOW_EXP, expr, expr * 1000 / 127);
       const uint8_t m[3] = {(uint8_t)(0xB0 | nofaceKeyCh()), 11, (uint8_t)expr};
       sendBytes(m, 3);
     }
@@ -424,8 +417,7 @@ void serviceJoystick() {
   }
   if (lastBend < 0 || abs(bend - lastBend) >= 64 || ((bend == 8192 || bend == 0 || bend == 16383) && bend != lastBend)) {
     lastBend = bend;
-    if (bend == 8192) showRest(STICK_SHOW_BEND);
-    else showAnalog(STICK_SHOW_BEND, bend - 8192, (uint16_t)(bend * 1000L / 16383));
+    showAnalog(STICK_SHOW_BEND, bend - 8192, (uint16_t)(bend * 1000L / 16383));
     const uint8_t m[3] = {(uint8_t)(0xE0 | nofaceKeyCh()), (uint8_t)(bend & 0x7F), (uint8_t)(bend >> 7)};
     sendBytes(m, 3);
   }
@@ -528,7 +520,7 @@ void scanOnce() {
 
 // Every ADC read is here, so two tasks never read it at once.
 void keybedTask(void *) {
-  uint8_t slow = 0;
+  uint8_t slow = 0, stickPass = 0;
   uint16_t batteryTicks = 0;
   nofaceBatterySample();
   for (;;) {
@@ -539,14 +531,17 @@ void keybedTask(void *) {
       servicePots();
       serviceKeyChannel();
       serviceUsbHold();
-#if NOFACE_JOYSTICK
-      serviceJoystick();
-#endif
       if (++batteryTicks >= 800) { // about every 10 s
         batteryTicks = 0;
         nofaceBatterySample();
       }
     }
+#if NOFACE_JOYSTICK
+    if (++stickPass >= 3) { // about every 4.5 ms, so fast vibrato on the pitch stick follows
+      stickPass = 0;
+      serviceJoystick();
+    }
+#endif
     vTaskDelay(1);
   }
 }

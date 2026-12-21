@@ -88,7 +88,7 @@ struct NofacePanel {
   volatile bool drum;           // Shift + C#3: the keys send on channel 10, not saved
   volatile uint8_t preset;      // 1-16, the live preset
   volatile uint32_t noteAtMs;   // when lastNote was played
-  volatile uint32_t lineClearedAtMs; // a stick back at rest or pairing starting: a button or paired name from before no longer shows
+  volatile uint32_t lineClearedAtMs; // pairing starting: a button or paired name from before no longer shows
 };
 constexpr uint8_t NOFACE_SHOW_FW = 40, NOFACE_SHOW_SPARE = 41, NOFACE_SHOW_STICK = 42, NOFACE_SHOW_LIVE_CH = 43; // lastKey values past the 37 keys
 enum : uint8_t { STICK_SHOW_MOD = 0, STICK_SHOW_EXP, STICK_SHOW_VOL, STICK_SHOW_BEND, STICK_SHOW_VEL, STICK_SHOW_KNOB_CC,
