@@ -5334,6 +5334,7 @@ void nofaceServiceHotkeys() {
         }
         break;
       case NOFACE_ACT_BARS: if (down) nofaceStepBars(a != 0); break;
+      case NOFACE_ACT_PRESET: if (down) presetRequestAction(0, 0xFF); break; // the next preset, as the FW button's Preset
       case NOFACE_ACT_ARP_TOGGLE: // each arp the keys reach, once, as the Launchpad's arp square
         if (down) {
           bool done[ARP_SLOTS] = {};
@@ -8715,7 +8716,7 @@ void loop() {
 #ifdef FW_NOFACE
   nofaceServiceHotkeys();
   nofaceLooperStatus(looperState(), looper.overdubbing(), looper.paused(), nofaceLoopBars());
-  nofaceMainStatus(globalSettings.bpm ? globalSettings.bpm : 120, (uint16_t)(clockEngine.bpm() + 0.5f), globalSettings.buttonAction);
+  nofaceMainStatus(globalSettings.bpm ? globalSettings.bpm : 120, (uint16_t)(clockEngine.bpm() + 0.5f), globalSettings.buttonAction, presetActive + 1);
   nofaceBluetoothStatus((s3Flags & 2) != 0, (s3Flags & 1) != 0);
 #endif
   servicePresets(); // after every input of this pass, before anything that reads the routes

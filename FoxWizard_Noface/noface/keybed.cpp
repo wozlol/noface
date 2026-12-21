@@ -255,6 +255,7 @@ void onSpare(bool down) {
         sendSustain(nofacePanel.sustainOn);
       }
       break;
+    case SPARE_PRESET: mainAction(NOFACE_ACT_PRESET, 0, down); break;
   }
 }
 
@@ -655,10 +656,11 @@ void nofaceBluetoothPaired(const char *name) {
   panelChanged();
 }
 
-void nofaceMainStatus(uint16_t bpm, uint16_t bpmNow, uint8_t buttonAction) {
-  if (bpm == nofacePanel.bpm && bpmNow == nofacePanel.bpmNow && buttonAction == nofacePanel.fwAction) return;
+void nofaceMainStatus(uint16_t bpm, uint16_t bpmNow, uint8_t buttonAction, uint8_t preset) {
+  if (bpm == nofacePanel.bpm && bpmNow == nofacePanel.bpmNow && buttonAction == nofacePanel.fwAction && preset == nofacePanel.preset) return;
   nofacePanel.bpm = bpm;
   nofacePanel.bpmNow = bpmNow;
   nofacePanel.fwAction = buttonAction;
+  nofacePanel.preset = preset;
   panelChanged();
 }

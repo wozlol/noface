@@ -43,7 +43,8 @@ void lastName(char *out, size_t n) {
     static const char *const ACTIONS[13] = {"Panic", "Pitch Up", "Pitch Down", "Mod", "CC Momentary", "CC Toggle", "Octave Up",
                                             "Octave Down", "Note Momentary", "Note Toggle", "Tap Tempo", "Looper", "Preset"};
     const uint8_t a = nofacePanel.fwAction;
-    snprintf(out, n, "FW: %s", a < 13 ? ACTIONS[a] : "?");
+    if (a == 12) snprintf(out, n, "FW: Preset %u", (unsigned)nofacePanel.preset); // the preset it went to
+    else snprintf(out, n, "FW: %s", a < 13 ? ACTIONS[a] : "?");
     return;
   }
   if (k == NOFACE_SHOW_STICK) {
@@ -64,6 +65,7 @@ void lastName(char *out, size_t n) {
     const uint8_t j = nofacePanel.spare % SPARE_COUNT;
     if (j == SPARE_LOOPER) snprintf(out, n, "Looper Button");
     else if (j == SPARE_SUSTAIN) snprintf(out, n, "Sustain");
+    else if (j == SPARE_PRESET) snprintf(out, n, "Preset %u", (unsigned)nofacePanel.preset); // the preset it went to
     else snprintf(out, n, nofacePanel.sustainOn ? "Sustain On" : "Sustain Off");
     return;
   }

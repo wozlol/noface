@@ -69,7 +69,7 @@ constexpr int NOFACE_DIN_TX_PIN = 44;
 // LRCK goes on 48 again (11 is the CC7 ceiling pot).
 // ---- The keyboard's own build number, apart from FoxWizard's version: one more for every build that goes on the keyboard. It
 // ends the long name the unit gives Patchling, and shows at the bottom right of the first Shift Guide page.
-#define NOFACE_BUILD "2"
+#define NOFACE_BUILD "3"
 
 #ifndef NOFACE_DAC
 #define NOFACE_DAC 0

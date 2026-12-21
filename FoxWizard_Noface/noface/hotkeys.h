@@ -11,7 +11,7 @@ enum : uint8_t {
   HK_MAIN,        // a main brain action: type and a as the mapper's
   HK_OCT_DOWN,    // the keys an octave down, to -2
   HK_OCT_UP,      // the keys an octave up, to +2
-  HK_SPARE_NEXT,  // the Spare button's job: Looper, Panic, Sustain
+  HK_SPARE_NEXT,  // the Spare button's job: Looper, Sustain, Sustain Toggle, Preset
   HK_BLUETOOTH,   // the Bluetooth button: tap adds devices, hold switches the radio, 10 s forgets
   HK_STICK_LEFT,  // the stick's CC11 or CC7 side
   HK_GUIDE,       // the next Guide page
@@ -75,7 +75,7 @@ static const char *const NOFACE_GUIDE[3][3] = {
   {"C4 Play Bar- Stop Bar+", "Undo Redo Porta Sost", "Soft Leg 80 81 Next/USB"},
 };
 
-enum : uint8_t { SPARE_LOOPER = 0, SPARE_SUSTAIN, SPARE_SUSTAIN_TOGGLE, SPARE_COUNT };
-static const char *const NOFACE_SPARE_NAMES[SPARE_COUNT] = {"Looper", "Sustain", "Sustain Toggle"};
+enum : uint8_t { SPARE_LOOPER = 0, SPARE_SUSTAIN, SPARE_SUSTAIN_TOGGLE, SPARE_PRESET, SPARE_COUNT }; // new jobs go last, the saved number stays
+static const char *const NOFACE_SPARE_NAMES[SPARE_COUNT] = {"Looper", "Sustain", "Sustain Toggle", "Preset"};
 enum : uint8_t { STICK_CC11 = 0, STICK_CC7, STICK_COUNT };
 static const char *const NOFACE_STICK_NAMES[STICK_COUNT] = {"CC11 Exp", "CC7 Vol"};

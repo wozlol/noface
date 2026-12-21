@@ -32,6 +32,7 @@ enum : uint8_t {
   NOFACE_ACT_STUTTER_LENGTH = 15, NOFACE_ACT_ECHO_TOGGLE = 17, NOFACE_ACT_PANIC = 22,
   NOFACE_ACT_BPM = 200, NOFACE_ACT_BARS = 201, // the keyboard's own: a 0 down, 1 up
   NOFACE_ACT_ARP_TOGGLE = 202, // the arp on or off, as the Launchpad's arp square, not saved
+  NOFACE_ACT_PRESET = 203,     // the next preset, as the FW button's Preset action
 };
 enum : uint8_t {
   NOFACE_LOOP_BUTTON = 0, NOFACE_LOOP_PLAY_ARM_REC = 1, NOFACE_LOOP_STOP_CLEAR_UNDO = 2, NOFACE_LOOP_UN_OVERDUB = 10,
@@ -40,7 +41,7 @@ enum : uint8_t {
 bool nofaceHotkeyPop(uint8_t &type, uint8_t &a, bool &down); // main loop: the next Shift + key action, false when none
 void nofaceLedWrite(uint8_t pin, uint8_t level);                 // the main brain's analogWrite to a light, shown on the screen
 void nofaceLooperStatus(uint8_t state, bool overdub, bool paused, uint8_t bars); // main loop, every pass. bars 0 is Free
-void nofaceMainStatus(uint16_t bpm, uint16_t bpmNow, uint8_t buttonAction); // main loop, every pass: the BPM setting, the running tempo
+void nofaceMainStatus(uint16_t bpm, uint16_t bpmNow, uint8_t buttonAction, uint8_t preset); // main loop, every pass: the BPM setting, the running tempo, the preset 1-16
 void nofaceBluetoothStatus(bool pairing, bool deviceConnected);   // main loop, every pass: adding devices, a phone or computer connected
 extern volatile uint32_t nofaceLastUseMs;                        // the last key or button, for the battery sleep
 extern volatile bool nofaceSleepNow;                             // the screen task asks the keybed task to sleep the chip
@@ -85,6 +86,7 @@ struct NofacePanel {
   char pairedName[17];          // that device's name
   volatile bool pedalDown;      // the last CC64 the keys sent was down, the dot after the word Sustain
   volatile bool drum;           // Shift + C#3: the keys send on channel 10, not saved
+  volatile uint8_t preset;      // 1-16, the live preset
 };
 constexpr uint8_t NOFACE_SHOW_FW = 40, NOFACE_SHOW_SPARE = 41, NOFACE_SHOW_STICK = 42, NOFACE_SHOW_LIVE_CH = 43; // lastKey values past the 37 keys
 enum : uint8_t { STICK_SHOW_MOD = 0, STICK_SHOW_EXP, STICK_SHOW_VOL, STICK_SHOW_BEND, STICK_SHOW_VEL, STICK_SHOW_KNOB_CC,

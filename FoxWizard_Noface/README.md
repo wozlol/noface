@@ -68,7 +68,7 @@ Spec and SysEx: `SOUND_PROTOCOL.md`. Patchling shows the Sound row only for a un
 |---|---|---|
 | FW | 9 | the FoxWizard button, Button Action in Patchling |
 | Shift | 3 | held: Shift. Two taps: Shift locked until the next press |
-| Spare | 8 | Looper (one-button looper), Panic or Sustain (CC64 on channel 1). Shift + F2 steps through them, saved |
+| Spare | 8 | Looper (one-button looper), Sustain, Sustain Toggle (CC64 on the key channel) or Preset (the next preset). Shift + F#2 steps through them, saved |
 
 Each button: one leg to board pin 38, the other to a 1N4148's black band, its plain end to the sense pin. OLED: SSD1306 128x32, SDA to TX (GPIO 43), SCL to 21 (GPIO 21), 3V3. DIN MIDI OUT is on RX (GPIO 44), quiet at power on. Battery: NiMH cells straight to 14 (GPIO 14), shown as a percent on the screen. DAC (`NOFACE_DAC` 0 until fitted, pins untouched): BCK 45, LRCK 48, DIN 47.
 
